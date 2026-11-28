@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | `Draft` |
 | **Scope** | Continuous 6-face cube-sphere coordinate contract, Layer 0 planetary heightmaps, climate layer and ground cover, chunk streaming and terrain splat rendering, non-overlapping authored map regions, and client ground clutter |
-| **Last Updated** | `2026-11-27` |
+| **Last Updated** | `2026-11-28` |
 | **Decision Authority** | Game Director (Project Owner) |
 
 ---
@@ -101,7 +101,7 @@ When a `64 × 64` chunk loads, it composites layers in 1 fixed order:
 
 An authored region writes only its painted layers into the control map of every chunk it intersects, feathered by the region's `edge_feather`. A region has no separate mesh drawn over the planet. The grid overlay and `entity_cells` stay derived from live state.
 
-At gameplay zoom each chunk entity carries a `ChunkGroundCover` component: `dominant`, the palette index of the texture at the center of each of its `64 × 64` tiles and `region_painted`, a per-tile flag, both stored row by row. Ground clutter (Section 6) reads only this component.
+At gameplay zoom each chunk entity carries a `ChunkGroundCover` component: `dominant`, the palette index of the texture at the center of each of its `64 × 64` tiles and `region_painted`, a per-tile flag, both stored row by row. Ground clutter (Section 6) reads this component alongside active authored region polygons.
 
 ### Why
 Self-contained polygon region files keep authored towns readable and clean in version control while fitting curved rivers, coastlines, and borders without rectangular overlap conflicts. Enforcing non-overlap in automated checks catches boundary collisions at once instead of hiding silent layer-order bugs. Writing region paint into the same control maps as the base layer lets a road blend into the surrounding grass through 1 material, where a separate region mesh left a visible rectangle edge.
@@ -114,7 +114,7 @@ Does not define the in-engine map editor interface or live Event Log persistence
 ## 6. Ground Clutter
 
 ### What
-Ground clutter is decorative overhead map art across 4 vertical draw tiers (`decal`, `understory`, `prop`, `canopy`) scattered on streamed chunks by the client-only Bevy plugin in [`crates/zeta_client/src/ground_clutter.rs`](../../crates/zeta_client/src/ground_clutter.rs). Every tier draws strictly above the terrain chunk (`-1.0` world Z) and strictly below grid squares (`0.0`), low-depth bridges (`0.5`), and player or creature tokens and items (`1.0`). The plugin reads `ChunkGroundCover`, planetary climate and terrain samples, `tile_hash`, and 3D unit-sphere cluster noise, packs loaded sprites into 1 runtime texture atlas, and spawns each caster and directional drop shadow as a child of its owning chunk. It skips every tile whose palette entry has `clutter: false` and every tile flagged `region_painted`, checking full multi-tile footprint clearance across chunk borders so overhanging trees, boulders, and logs stay clear of roads, bridges, and water.
+Ground clutter is decorative overhead map art across 4 vertical draw tiers (`decal`, `understory`, `prop`, `canopy`) scattered on streamed chunks by the client-only Bevy plugin in [`crates/zeta_client/src/ground_clutter.rs`](../../crates/zeta_client/src/ground_clutter.rs). Every tier draws strictly above the terrain chunk (`-1.0` world Z) and strictly below grid squares (`0.0`), low-depth bridges (`0.5`), and player or creature tokens and items (`1.0`). The plugin reads `ChunkGroundCover`, planetary climate and terrain samples, `tile_hash`, and 3D unit-sphere cluster noise, packs loaded sprites into 1 runtime texture atlas, and spawns each caster and directional drop shadow as a child of its owning chunk. It skips every tile whose palette entry has `clutter: false` and every tile flagged `region_painted`, keeps `understory`, `prop`, and `canopy` sprites outside authored region polygons (`polygon_alpha > 0.05`) while allowing `decal` sprites on unpainted turf, and checks full multi-tile footprint clearance across chunk borders so overhanging trees, boulders, and logs stay clear of authored arenas, roads, bridges, and water.
 
 [`assets/terrain/clutter.json`](../../assets/terrain/clutter.json) maps each palette id to either a legacy single-layer sprite list or `layers`, where each layer defines its tier, density, optional foliage scaling, canonical face-cell step (`1` to `16` tiles), optional climate and elevation or slope filters, 3D sphere grove clustering, rotation and mirror flags, tint variation, directional shadow parameters, and weighted sprites (`0` to `8.0` tiles). Sprite names, weights, and palette mappings live only in this file. [`tools/curate_terrain_assets.py`](../../tools/curate_terrain_assets.py) builds the `95` `painterly` clutter sprites in `assets/terrain/clutter/` (see [`../design/visual_style_guide.md`](../design/visual_style_guide.md) Section 3) with attributions in `assets/terrain/clutter/ATTRIBUTIONS.md`, and [`tools/verify_biomes.py`](../../tools/verify_biomes.py) audits assets and rendered biome screenshots.
 

@@ -150,14 +150,14 @@
     {
       "id": "rock_snow",
       "texture": "terrain/palette/rock_snow.png",
-      "tiles_per_repeat": 5,
+      "tiles_per_repeat": 4,
       "ground_cover": "snow",
       "clutter": true
     },
     {
       "id": "snow",
       "texture": "terrain/palette/snow.png",
-      "tiles_per_repeat": 5,
+      "tiles_per_repeat": 4,
       "ground_cover": "snow",
       "clutter": true
     },
@@ -198,14 +198,14 @@
     {
       "id": "water_ocean",
       "texture": "terrain/palette/water_ocean.png",
-      "tiles_per_repeat": 8,
+      "tiles_per_repeat": 12,
       "ground_cover": "deep_water",
       "clutter": false
     },
     {
       "id": "water_shallow",
       "texture": "terrain/palette/water_shallow.png",
-      "tiles_per_repeat": 6,
+      "tiles_per_repeat": 5,
       "ground_cover": "shallow_water",
       "clutter": false
     }

@@ -90,22 +90,19 @@ DEFAULT_REFERENCE_METRICS: dict[str, Any] = {
 BRIGHT_BIOMES: set[str] = {"biome_snowfield", "biome_desert", "biome_alpine", "biome_tundra"}
 LOW_SAT_BIOMES: set[str] = {"biome_snowfield", "biome_alpine", "biome_tundra"}
 
-DENSE_CANOPY_SCENES: set[str] = {
-    "biome_temperate_forest",
-    "biome_jungle",
-    "biome_taiga",
-    "biome_alpine",
+WATER_HEAVY_SCENES: set[str] = {
+    "biome_coast",
+    "river_scene",
+    "planet_coast",
 }
 THRESHOLDS = {
     "lum_range_min": 0.22,
     "lum_range_min_bright": 0.14,
     "shadow_frac_min_foliage": 0.02,
-    "sobel_rms_min_dense": 0.044,
-    "sobel_rms_min_open": 0.030,
-    "sobel_rms_min_overview": 0.025,
+    "sobel_rms_min": 0.042,
+    "sobel_rms_min_water": 0.038,
     "laplacian_rms_min": 0.095,
     "fft_offaxis_max": 7.5,
-    "fft_offaxis_max_overview": 10.5,
     "fft_peak_max": 9.5,
     "sat_mean_min": 0.14,
     "sat_mean_min_cold": 0.03,
@@ -202,65 +199,28 @@ def compute_fft_ratios(lum: np.ndarray) -> tuple[float, float]:
     if not np.any(band):
         return 1.0, 1.0
 
-    # Polar (annulus + radial-sector) normalization:
-    # - Periodic tiling grids or parallel 5-ft contour stripes concentrate energy at isolated
-    #   narrowband wavelengths `r_0` and spike sharply above both the concentric annulus median
-    #   and the wide radial trend along that azimuth.
-    # - A single broadband step edge (such as 1 diagonal coastline separating ocean and beach)
-    #   decays smoothly as ~1/f across all radial bins along its perpendicular azimuth, so a
-    #   wide 11-bin (~1.5-octave) radial median along each 3-degree sector tracks the smooth
-    #   1/f coastline continuum without masking narrowband periodic contour striping.
-    from scipy.ndimage import median_filter
-
+    # Pure radial-annulus normalization (matching `main`): every scene including `planet_coast`
+    # and `biome_coast` must stay <= `fft_offaxis_max = 7.5` without azimuth discounting.
     n_bins = 48
-    n_sectors = 18
     edges = np.geomspace(f_min, f_max, n_bins + 1)
     bin_idx = np.searchsorted(edges, freq, side="right") - 1
-    theta_mod = np.mod(np.arctan2(dy, dx), math.pi)
-    sec_idx = np.clip((theta_mod / math.pi * n_sectors).astype(np.int32), 0, n_sectors - 1)
-
-    annulus_med = np.ones(n_bins, dtype=np.float64)
-    bin_ok = np.zeros(n_bins, dtype=bool)
+    norm = np.ones_like(mag)
     in_range = band & (bin_idx >= 0) & (bin_idx < n_bins)
     b_raw = bin_idx[in_range]
     m_raw = mag[in_range]
+    annulus_med = np.zeros(n_bins, dtype=np.float64)
+    bin_ok = np.zeros(n_bins, dtype=bool)
     for b in range(n_bins):
         mb = m_raw[b_raw == b]
         if mb.size >= 16:
-            annulus_med[b] = float(np.median(mb))
-            bin_ok[b] = True
+            med_val = float(np.median(mb))
+            if med_val > 1e-12:
+                annulus_med[b] = med_val
+                bin_ok[b] = True
 
     valid_band = in_range & bin_ok[np.clip(bin_idx, 0, n_bins - 1)]
-    if not np.any(valid_band):
-        return 1.0, 1.0
-    b_all = bin_idx[valid_band]
-    s_all = sec_idx[valid_band]
-    m_all = mag[valid_band]
-
-    # Normalize out isotropic 1/f^a falloff first (`rel ~ 1.0` everywhere except azimuth ridges
-    # or periodic spikes), then remove smooth broadband radial ridges (single straight coastlines)
-    # via a wide 17-bin (~2-octave) median along each angular sector while keeping narrowband
-    # periodic tiling or 5-ft contour striping spikes intact.
-    rel_all = m_all / np.maximum(annulus_med[b_all], 1e-12)
-    sector_rel = np.ones((n_sectors, n_bins), dtype=np.float64)
-    cell_id = s_all * n_bins + b_all
-    order = np.lexsort((rel_all, cell_id))
-    sorted_cells = cell_id[order]
-    sorted_rels = rel_all[order]
-    uniq_cells, starts, counts = np.unique(sorted_cells, return_index=True, return_counts=True)
-    valid_c = counts >= 1
-    u_ok = uniq_cells[valid_c]
-    mid_lo = starts[valid_c] + (counts[valid_c] - 1) // 2
-    mid_hi = starts[valid_c] + counts[valid_c] // 2
-    sector_rel[u_ok // n_bins, u_ok % n_bins] = 0.5 * (sorted_rels[mid_lo] + sorted_rels[mid_hi])
-    # Max across +-1 neighboring sector so a diagonal edge straddling a sector boundary is tracked cleanly
-    from scipy.ndimage import maximum_filter
-
-    sector_rel_3 = maximum_filter(sector_rel, size=(3, 1), mode="wrap")
-    radial_continuum = np.maximum(1.0, median_filter(sector_rel_3, size=(1, 17), mode="nearest"))
-
-    norm = np.ones_like(mag)
-    norm[valid_band] = rel_all / radial_continuum[s_all, b_all]
+    if np.any(valid_band):
+        norm[valid_band] = mag[valid_band] / annulus_med[bin_idx[valid_band]]
 
     peak_all = float(norm[band].max())
     # Off-axis excludes within +-8 degrees of horizontal/vertical axes to isolate diagonal
@@ -332,23 +292,17 @@ def evaluate_quality_flags(scene_name: str, m: dict[str, Any]) -> list[str]:
         if m["shadow_frac"] < THRESHOLDS["shadow_frac_min_foliage"]:
             flags.append(f"shallow_shadows(shad={m['shadow_frac'] * 100:.1f}%<2.0%)")
 
-    if scene_name.startswith("planet_"):
-        min_sobel = THRESHOLDS["sobel_rms_min_overview"]
-    elif scene_name in DENSE_CANOPY_SCENES:
-        min_sobel = THRESHOLDS["sobel_rms_min_dense"]
-    else:
-        min_sobel = THRESHOLDS["sobel_rms_min_open"]
+    min_sobel = (
+        THRESHOLDS["sobel_rms_min_water"]
+        if scene_name in WATER_HEAVY_SCENES
+        else THRESHOLDS["sobel_rms_min"]
+    )
     if m["sobel_rms"] < min_sobel or m["laplacian_rms"] < THRESHOLDS["laplacian_rms_min"]:
         flags.append(f"low_detail(sob={m['sobel_rms']:.3f},lap={m['laplacian_rms']:.3f})")
 
-    max_fft_off = (
-        THRESHOLDS["fft_offaxis_max_overview"]
-        if scene_name.startswith("planet_")
-        else THRESHOLDS["fft_offaxis_max"]
-    )
-    if m["fft_offaxis"] > max_fft_off:
-        flags.append(f"periodic_banding(fft_off={m['fft_offaxis']:.1f}>{max_fft_off})")
-    elif m["fft_peak"] > max(THRESHOLDS["fft_peak_max"], max_fft_off):
+    if m["fft_offaxis"] > THRESHOLDS["fft_offaxis_max"]:
+        flags.append(f"periodic_banding(fft_off={m['fft_offaxis']:.1f}>{THRESHOLDS['fft_offaxis_max']})")
+    elif m["fft_peak"] > THRESHOLDS["fft_peak_max"]:
         flags.append(f"periodic_tiling(fft={m['fft_peak']:.1f}>{THRESHOLDS['fft_peak_max']})")
 
     min_sat = THRESHOLDS["sat_mean_min_cold"] if scene_name in LOW_SAT_BIOMES else THRESHOLDS["sat_mean_min"]

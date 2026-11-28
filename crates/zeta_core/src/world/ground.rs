@@ -25,14 +25,21 @@ const SWAMP_PATCH_SEED: u64 = 0x7A6B_5C4D_3E2F_1009;
 const DIRT_PATCH_TILES: f64 = 20.0;
 /// Typical diameter of a swamp pool, in tiles.
 const SWAMP_PATCH_TILES: f64 = 48.0;
-/// Seed of the beach width noise.
+/// Seeds and scales for organic shallow-water shoal and lagoon undulation.
+const SHOAL_MACRO_SEED: u64 = 0x8E9F_A0B1_C2D3_E4F5;
+const SHOAL_MICRO_SEED: u64 = 0x9FA0_B1C2_D3E4_F506;
+const SHOAL_MACRO_TILES: f64 = 52.0;
+const SHOAL_MICRO_TILES: f64 = 16.0;
+/// Seeds and scales for multi-scale beach coves and coastal bluff contour smoothing.
+const BEACH_MACRO_SEED: u64 = 0xA1B2_C3D4_E5F6_0718;
 const BEACH_PATCH_SEED: u64 = 0x2B3C_4D5E_6F70_8192;
-/// Typical length of a stretch of wider beach cove, in tiles.
-const BEACH_PATCH_TILES: f64 = 18.0;
-/// Smooth beach threshold in tiles from shore (perturbed by `±1.6` tiles of [`patch_noise`]).
-const BEACH_MAX_SHORE_DISTANCE: f32 = 4.2;
-/// Amplitude (in tiles) of the smooth sphere-space beach width undulation.
-const BEACH_NOISE_AMPLITUDE_TILES: f32 = 1.6;
+const BEACH_ELEV_SEED: u64 = 0xB2C3_D4E5_F607_1829;
+const BEACH_MACRO_TILES: f64 = 26.0;
+/// Typical length of a stretch of local beach cove, in tiles.
+const BEACH_PATCH_TILES: f64 = 8.5;
+const BEACH_ELEV_PATCH_TILES: f64 = 16.0;
+/// Smooth beach threshold in tiles from shore (perturbed by macro and local cove [`patch_noise`]).
+const BEACH_MAX_SHORE_DISTANCE: f32 = 4.8;
 /// Seed of the coherent rocky outcrop patch noise on upland hills.
 const ROCK_OUTCROP_PATCH_SEED: u64 = 0x6D7E_8F90_A1B2_C3D4;
 /// Typical diameter of an exposed rocky crag patch on upland hills, in tiles.
@@ -246,13 +253,7 @@ pub fn ground_cover(input: &GroundCoverInput) -> GroundCover {
     let climate = input.climate;
 
     if sample.is_water {
-        let shallow = input.shore_distance_tiles <= SHALLOW_WATER_SHORE_TILES
-            || sample.elevation_ft >= -SHALLOW_WATER_MAX_DEPTH_FT;
-        return if shallow {
-            GroundCover::ShallowWater
-        } else {
-            GroundCover::DeepWater
-        };
+        return water_ground_cover(input);
     }
 
     if input.slope_step_ft >= ROCK_MIN_SLOPE_STEP_FT {
@@ -278,17 +279,33 @@ pub fn ground_cover(input: &GroundCoverInput) -> GroundCover {
         return GroundCover::Rock;
     }
 
-    let smooth_shore = f32::from(input.shore_distance_tiles)
-        + patch_noise(input.tile, BEACH_PATCH_TILES, BEACH_PATCH_SEED)
-            * BEACH_NOISE_AMPLITUDE_TILES;
-    if smooth_shore <= BEACH_MAX_SHORE_DISTANCE && sample.elevation_ft <= BEACH_MAX_ELEVATION_FT {
+    let cove_raw = 0.52 * patch_noise(input.tile, BEACH_MACRO_TILES, BEACH_MACRO_SEED)
+        + 0.48 * patch_noise(input.tile, BEACH_PATCH_TILES, BEACH_PATCH_SEED);
+    let cove = (cove_raw * 3.0).clamp(-1.0, 1.0);
+    let max_beach_shore = BEACH_MAX_SHORE_DISTANCE + cove * 3.6;
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "elevation_ft fits well within f32 precision"
+    )]
+    let smooth_beach_elev = sample.elevation_ft as f32
+        + (patch_noise(input.tile, BEACH_ELEV_PATCH_TILES, BEACH_ELEV_SEED) * 2.4).clamp(-1.0, 1.0)
+            * 9.0;
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "BEACH_MAX_ELEVATION_FT is 25, exact in f32"
+    )]
+    let max_beach_elev = BEACH_MAX_ELEVATION_FT as f32 + 1.5;
+    if f32::from(input.shore_distance_tiles) <= max_beach_shore
+        && smooth_beach_elev <= max_beach_elev
+    {
         return GroundCover::Beach;
     }
 
-    let moisture = climate.moisture + offset(MOISTURE_OFFSET_SEED) * 0.04;
-    if moisture < DESERT_MAX_MOISTURE {
+    let moisture_offset = offset(MOISTURE_OFFSET_SEED);
+    if climate.moisture + moisture_offset * 0.05 < DESERT_MAX_MOISTURE {
         return GroundCover::DesertSand;
     }
+    let moisture = climate.moisture + moisture_offset * 0.15;
 
     if sample.elevation_ft >= ROCK_OUTCROP_MIN_ELEVATION_FT
         && patch_noise(
@@ -332,6 +349,30 @@ pub fn ground_cover(input: &GroundCoverInput) -> GroundCover {
         GroundCover::LushGrass
     } else {
         GroundCover::Grass
+    }
+}
+
+fn water_ground_cover(input: &GroundCoverInput) -> GroundCover {
+    let shoal_raw = 0.55 * patch_noise(input.tile, SHOAL_MACRO_TILES, SHOAL_MACRO_SEED)
+        + 0.45 * patch_noise(input.tile, SHOAL_MICRO_TILES, SHOAL_MICRO_SEED);
+    let shoal_noise = (shoal_raw * 3.1).clamp(-1.0, 1.0);
+    // Sweeps `-0.4 .. +15.6` tiles: pinches out on deep rocky headlands, widens in lagoons.
+    let max_shallow_shore = (f32::from(SHALLOW_WATER_SHORE_TILES) - 0.4) + shoal_noise * 8.0;
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "elevation_ft fits well within f32 precision"
+    )]
+    let elev_f32 = input.sample.elevation_ft as f32;
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "depth constant is 20, exact in f32"
+    )]
+    let max_shallow_depth = SHALLOW_WATER_MAX_DEPTH_FT as f32 + shoal_noise * 14.5;
+    if f32::from(input.shore_distance_tiles) <= max_shallow_shore || elev_f32 >= -max_shallow_depth
+    {
+        GroundCover::ShallowWater
+    } else {
+        GroundCover::DeepWater
     }
 }
 

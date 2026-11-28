@@ -133,6 +133,10 @@ const OVERSIZED_SINGLE_TILE_SLACK: f32 = 0.35;
 /// Painted region coverage threshold matching `chunk_splat.rs` `REGION_PAINTED_MIN`.
 const REGION_PAINTED_THRESHOLD: f32 = 0.5;
 
+/// Minimum authored region `polygon_alpha` inside which non-decal clutter (`understory`, `prop`,
+/// `canopy`) is suppressed so unpainted encounter arena turf stays clear of phantom obstacles.
+const AUTHORED_ARENA_ALPHA_MIN: f32 = 0.05;
+
 /// Tiles per radian of arc at a cube-face center (`FACE_TILES / (pi / 2)`).
 const TILES_PER_RADIAN: f64 = FACE_TILES as f64 / FRAC_PI_2;
 
@@ -1313,36 +1317,56 @@ pub fn chunk_clutter(
         return Vec::new();
     }
 
+    let authored_mask = compute_authored_region_mask(cover, world.regions);
     let mut sampler = ChunkEnvSampler::new(world, world.climate.is_some() || world.maps.is_some());
     let mut sprites = Vec::new();
-    evaluate_per_tile_layers(table, cover, &world, &mut sampler, &mut sprites);
 
-    // Pass 2: canonical face-cell (`cell_step_tiles > 1`) spaced multi-tile layers.
+    // Pass 1: canonical face-cell (`cell_step_tiles > 1`) spaced multi-tile layers in descending
+    // dominance (`Canopy` -> `Prop` -> `Understory` -> `Decal`) so boulders, logs, cacti, and trees
+    // from separate layers never stack onto the same spot.
     let origin = cover.coord.origin_tile();
-    for (palette_usize, &is_present) in present_palettes.iter().enumerate() {
-        if !is_present {
-            continue;
-        }
-        let Ok(palette_index) = u8::try_from(palette_usize) else {
-            continue;
-        };
-        for (layer_index, layer) in table.layers(palette_usize).iter().enumerate() {
-            if layer.cell_step_tiles <= 1 {
+    for tier in [
+        ClutterTier::Canopy,
+        ClutterTier::Prop,
+        ClutterTier::Understory,
+        ClutterTier::Decal,
+    ] {
+        for (palette_usize, &is_present) in present_palettes.iter().enumerate() {
+            if !is_present {
                 continue;
             }
-            evaluate_spaced_cell_layer(
-                table,
-                cover,
-                &world,
-                &mut sampler,
-                origin,
-                palette_index,
-                layer_index,
-                layer,
-                &mut sprites,
-            );
+            let Ok(palette_index) = u8::try_from(palette_usize) else {
+                continue;
+            };
+            for (layer_index, layer) in table.layers(palette_usize).iter().enumerate() {
+                if layer.cell_step_tiles <= 1 || layer.tier != tier {
+                    continue;
+                }
+                evaluate_spaced_cell_layer(
+                    table,
+                    cover,
+                    &world,
+                    authored_mask.as_deref(),
+                    &mut sampler,
+                    origin,
+                    palette_index,
+                    layer_index,
+                    layer,
+                    &mut sprites,
+                );
+            }
         }
     }
+
+    // Pass 2: `1x1` per-tile layers (`cell_step_tiles == 1`), respecting placed canopies & props.
+    evaluate_per_tile_layers(
+        table,
+        cover,
+        &world,
+        authored_mask.as_deref(),
+        &mut sampler,
+        &mut sprites,
+    );
 
     sprites.sort_by_key(|s| {
         (
@@ -1356,10 +1380,69 @@ pub fn chunk_clutter(
     sprites
 }
 
+fn sprite_chunk_center(local_x: u32, local_y: u32, offset_tiles: Vec2) -> Vec2 {
+    Vec2::new(
+        count_to_f32(local_x) + 0.5 + offset_tiles.x,
+        count_to_f32(local_y) + 0.5 + offset_tiles.y,
+    )
+}
+
+/// Enforces cross-layer minimum separation so `Canopy` trunks, `Prop` boulders/logs, and
+/// `Understory` cacti/shrubs from independent cell grids never stack on the same spot.
+fn cross_layer_is_clear(
+    existing: &[ChunkClutterSprite],
+    palette_index: u8,
+    layer_index: usize,
+    tier: ClutterTier,
+    center: Vec2,
+    size_tiles: f32,
+) -> bool {
+    if tier == ClutterTier::Decal {
+        return true;
+    }
+    for placed in existing {
+        if placed.placement.tier == ClutterTier::Decal
+            || (size_tiles < 1.5
+                && placed.palette_index == palette_index
+                && placed.placement.layer == layer_index)
+        {
+            continue;
+        }
+        let min_sep = match (tier, placed.placement.tier) {
+            (ClutterTier::Canopy, ClutterTier::Canopy) => 1.75,
+            (ClutterTier::Prop, ClutterTier::Canopy) | (ClutterTier::Canopy, ClutterTier::Prop) => {
+                1.45
+            }
+            (ClutterTier::Prop, ClutterTier::Prop) => {
+                (placed.placement.size_tiles * 0.34 + size_tiles * 0.34).max(1.55)
+            }
+            (ClutterTier::Understory, ClutterTier::Prop)
+            | (ClutterTier::Prop, ClutterTier::Understory) => {
+                (placed.placement.size_tiles * 0.34 + size_tiles * 0.22).max(1.05)
+            }
+            (ClutterTier::Understory, ClutterTier::Canopy)
+            | (ClutterTier::Canopy, ClutterTier::Understory) => 0.70,
+            _ => 0.0,
+        };
+        if min_sep > 0.0 {
+            let other_center = sprite_chunk_center(
+                placed.local_x,
+                placed.local_y,
+                placed.placement.offset_tiles,
+            );
+            if center.distance_squared(other_center) < min_sep * min_sep {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 fn evaluate_per_tile_layers(
     table: &ClutterTable,
     cover: &ChunkGroundCover,
     world: &ClutterWorldContext<'_>,
+    authored_mask: Option<&[bool; CHUNK_TILE_COUNT]>,
     sampler: &mut ChunkEnvSampler<'_>,
     sprites: &mut Vec<ChunkClutterSprite>,
 ) {
@@ -1376,20 +1459,32 @@ fn evaluate_per_tile_layers(
             if layers.is_empty() {
                 continue;
             }
+            let in_arena = authored_mask
+                .and_then(|m| ChunkGroundCover::index(local_x, local_y).map(|i| m[i]))
+                .unwrap_or(false);
             let base_hash = tile_hash(tile);
             for (layer_index, layer) in layers.iter().enumerate() {
-                if layer.cell_step_tiles != 1 {
+                if layer.cell_step_tiles != 1 || (in_arena && layer.tier != ClutterTier::Decal) {
                     continue;
                 }
                 let input =
                     sampler.build_input(local_x, local_y, tile, palette_index, layer, base_hash);
                 if let Some(placement) = evaluate_layer_placement(layer, layer_index, None, &input)
+                    && cross_layer_is_clear(
+                        sprites,
+                        palette_index,
+                        layer_index,
+                        placement.tier,
+                        sprite_chunk_center(local_x, local_y, placement.offset_tiles),
+                        placement.size_tiles,
+                    )
                     && footprint_is_clear(
                         table,
                         cover,
                         world,
-                        local_x,
-                        local_y,
+                        authored_mask,
+                        placement.tier,
+                        (local_x, local_y),
                         placement.offset_tiles,
                         placement.clearance_radius_tiles,
                     )
@@ -1415,6 +1510,7 @@ fn evaluate_spaced_cell_layer(
     table: &ClutterTable,
     cover: &ChunkGroundCover,
     world: &ClutterWorldContext<'_>,
+    authored_mask: Option<&[bool; CHUNK_TILE_COUNT]>,
     sampler: &mut ChunkEnvSampler<'_>,
     origin: PlanetTile,
     palette_index: u8,
@@ -1448,24 +1544,8 @@ fn evaluate_spaced_cell_layer(
                 x: cell_min_x,
                 y: cell_min_y,
             };
-            // Salted by `(layer_index, tier, cluster_seed_offset)` rather than `palette_index` so
-            // blended variants of 1 cover never double-pack the same canonical cell.
-            let cell_hash = mix_layer_hash(
-                tile_hash(cell_anchor),
-                layer_index,
-                layer.tier,
-                layer.cluster_seed_offset,
-            );
-            let span = 1.0 - 2.0 * CELL_BORDER_MARGIN_FRACTION;
-            let jx = CELL_BORDER_MARGIN_FRACTION + span * hash_unit(cell_hash, SALT_CELL_JITTER_X);
-            let jy = CELL_BORDER_MARGIN_FRACTION + span * hash_unit(cell_hash, SALT_CELL_JITTER_Y);
-
-            let in_x = jx * count_to_f32(cell_w);
-            let in_y = jy * count_to_f32(cell_h);
-            let step_in_x = bounded_floor_u32(in_x, cell_w - 1);
-            let step_in_y = bounded_floor_u32(in_y, cell_h - 1);
-            let tile_x = cell_min_x + step_in_x;
-            let tile_y = cell_min_y + step_in_y;
+            let (cell_hash, (tile_x, tile_y), sub_offset) =
+                cell_jittered_position(cell_anchor, (cell_w, cell_h), layer_index, layer);
 
             // Spawn the sprite ONLY in the chunk that owns its jittered center `(tile_x, tile_y)`.
             if tile_x < origin.x
@@ -1482,13 +1562,16 @@ fn evaluate_spaced_cell_layer(
             {
                 continue;
             }
+            if layer.tier != ClutterTier::Decal
+                && authored_mask
+                    .and_then(|m| ChunkGroundCover::index(local_x, local_y).map(|i| m[i]))
+                    .unwrap_or(false)
+            {
+                continue;
+            }
             let Some(tile) = cover.coord.tile_at(local_x, local_y) else {
                 continue;
             };
-            let sub_offset = Vec2::new(
-                in_x - count_to_f32(step_in_x) - 0.5,
-                in_y - count_to_f32(step_in_y) - 0.5,
-            );
 
             let input = sampler.build_input(
                 local_x,
@@ -1500,12 +1583,21 @@ fn evaluate_spaced_cell_layer(
             );
             if let Some(placement) =
                 evaluate_layer_placement(layer, layer_index, Some(sub_offset), &input)
+                && cross_layer_is_clear(
+                    sprites,
+                    palette_index,
+                    layer_index,
+                    placement.tier,
+                    sprite_chunk_center(local_x, local_y, placement.offset_tiles),
+                    placement.size_tiles,
+                )
                 && footprint_is_clear(
                     table,
                     cover,
                     world,
-                    local_x,
-                    local_y,
+                    authored_mask,
+                    placement.tier,
+                    (local_x, local_y),
                     placement.offset_tiles,
                     placement.clearance_radius_tiles,
                 )
@@ -1522,14 +1614,52 @@ fn evaluate_spaced_cell_layer(
     }
 }
 
-/// Checks that no `region_painted` or `clutter: false` tile square intersects `clearance_radius`
-/// around `(local_x + 0.5 + offset.x, local_y + 0.5 + offset.y)`.
+/// Computes `(cell_hash, (tile_x, tile_y), sub_offset)` for 1 canonical `(cell_w, cell_h)` cell,
+/// salting by `(layer_index, tier, cluster_seed_offset)` rather than `palette_index` so blended
+/// variants of 1 cover never double-pack the same cell.
+fn cell_jittered_position(
+    cell_anchor: PlanetTile,
+    (cell_w, cell_h): (u32, u32),
+    layer_index: usize,
+    layer: &ClutterLayerRule,
+) -> (u64, (u32, u32), Vec2) {
+    let cell_hash = mix_layer_hash(
+        tile_hash(cell_anchor),
+        layer_index,
+        layer.tier,
+        layer.cluster_seed_offset,
+    );
+    let span = 1.0 - 2.0 * CELL_BORDER_MARGIN_FRACTION;
+    let jx = CELL_BORDER_MARGIN_FRACTION + span * hash_unit(cell_hash, SALT_CELL_JITTER_X);
+    let jy = CELL_BORDER_MARGIN_FRACTION + span * hash_unit(cell_hash, SALT_CELL_JITTER_Y);
+    let in_x = jx * count_to_f32(cell_w);
+    let in_y = jy * count_to_f32(cell_h);
+    let step_in_x = bounded_floor_u32(in_x, cell_w - 1);
+    let step_in_y = bounded_floor_u32(in_y, cell_h - 1);
+    let sub_offset = Vec2::new(
+        in_x - count_to_f32(step_in_x) - 0.5,
+        in_y - count_to_f32(step_in_y) - 0.5,
+    );
+    (
+        cell_hash,
+        (cell_anchor.x + step_in_x, cell_anchor.y + step_in_y),
+        sub_offset,
+    )
+}
+
+/// Checks that no `region_painted`, `clutter: false`, or (for non-decal tiers) authored encounter
+/// polygon tile square intersects `clearance_radius` around the sprite's jittered center.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "internal footprint predicate takes cover, region mask, tier, and geometry directly"
+)]
 fn footprint_is_clear(
     table: &ClutterTable,
     cover: &ChunkGroundCover,
     world: &ClutterWorldContext<'_>,
-    local_x: u32,
-    local_y: u32,
+    authored_mask: Option<&[bool; CHUNK_TILE_COUNT]>,
+    tier: ClutterTier,
+    (local_x, local_y): (u32, u32),
     offset_tiles: Vec2,
     clearance_radius: f32,
 ) -> bool {
@@ -1561,13 +1691,22 @@ fn footprint_is_clear(
                 if cover.region_painted_at(ux, uy) == Some(true) {
                     return false;
                 }
+                if tier != ClutterTier::Decal
+                    && authored_mask
+                        .and_then(|m| ChunkGroundCover::index(ux, uy).map(|i| m[i]))
+                        .unwrap_or(false)
+                {
+                    return false;
+                }
                 let Some(dom) = cover.dominant_at(ux, uy) else {
                     return false;
                 };
                 if !table.palette_allows_clutter(usize::from(dom)) {
                     return false;
                 }
-            } else if !outside_chunk_tile_allows_clutter(table, cover, world, origin, col, row) {
+            } else if !outside_chunk_tile_allows_clutter(
+                table, cover, world, tier, origin, col, row,
+            ) {
                 return false;
             }
         }
@@ -1580,13 +1719,19 @@ fn outside_chunk_tile_allows_clutter(
     table: &ClutterTable,
     cover: &ChunkGroundCover,
     world: &ClutterWorldContext<'_>,
+    tier: ClutterTier,
     origin: PlanetTile,
     tx: i32,
     ty: i32,
 ) -> bool {
     let (neighbor_tile, _) = step_tile(origin, i64::from(tx), i64::from(ty));
-    if !world.regions.is_empty() && tile_is_region_painted(world.regions, neighbor_tile) {
-        return false;
+    if !world.regions.is_empty() {
+        if tile_is_region_painted(world.regions, neighbor_tile) {
+            return false;
+        }
+        if tier != ClutterTier::Decal && tile_in_authored_region(world.regions, neighbor_tile) {
+            return false;
+        }
     }
     if let Some(maps) = world.maps {
         let sample = sample_tile(maps, neighbor_tile);
@@ -1647,6 +1792,79 @@ fn tile_is_region_painted(regions: &[RegionPaint], tile: PlanetTile) -> bool {
             uncovered *= 1.0 - amount;
         }
         if 1.0 - uncovered >= REGION_PAINTED_THRESHOLD {
+            return true;
+        }
+    }
+    false
+}
+
+/// Precomputes which chunk tiles fall inside an authored [`RegionPaint`] polygon (`alpha > 0.05`).
+fn compute_authored_region_mask(
+    cover: &ChunkGroundCover,
+    regions: &[RegionPaint],
+) -> Option<Box<[bool; CHUNK_TILE_COUNT]>> {
+    let touching: Vec<&RegionPaint> = regions
+        .iter()
+        .filter(|paint| paint.touches(cover.coord))
+        .collect();
+    if touching.is_empty() {
+        return None;
+    }
+    let mut mask = Box::new([false; CHUNK_TILE_COUNT]);
+    let mut any = false;
+    for local_y in 0..CHUNK_SIZE {
+        for local_x in 0..CHUNK_SIZE {
+            if let Some(tile) = cover.coord.tile_at(local_x, local_y)
+                && let Some(idx) = ChunkGroundCover::index(local_x, local_y)
+                && tile_in_touching_regions(&touching, tile)
+            {
+                mask[idx] = true;
+                any = true;
+            }
+        }
+    }
+    any.then_some(mask)
+}
+
+fn tile_in_touching_regions(touching: &[&RegionPaint], tile: PlanetTile) -> bool {
+    let tx = i64::from(tile.x);
+    let ty = i64::from(tile.y);
+    for paint in touching {
+        if paint.face != tile.face
+            || tx < paint.bounds.min_x
+            || tx >= paint.bounds.max_x
+            || ty < paint.bounds.min_y
+            || ty >= paint.bounds.max_y
+        {
+            continue;
+        }
+        let local_x = u32::try_from(tx - paint.bounds.min_x).unwrap_or(0);
+        let local_y = u32::try_from(ty - paint.bounds.min_y).unwrap_or(0);
+        let pos = Vec2::new(count_to_f32(local_x) + 0.5, count_to_f32(local_y) + 0.5);
+        if polygon_alpha(pos, &paint.ring, paint.edge_feather) > AUTHORED_ARENA_ALPHA_MIN {
+            return true;
+        }
+    }
+    false
+}
+
+/// Checks whether `tile` falls inside any authored [`RegionPaint`] polygon (`alpha > 0.05`).
+fn tile_in_authored_region(regions: &[RegionPaint], tile: PlanetTile) -> bool {
+    let tx = i64::from(tile.x);
+    let ty = i64::from(tile.y);
+    for paint in regions {
+        if paint.face != tile.face
+            || tx < paint.bounds.min_x
+            || tx >= paint.bounds.max_x
+            || ty < paint.bounds.min_y
+            || ty >= paint.bounds.max_y
+        {
+            continue;
+        }
+        let local_x = u32::try_from(tx - paint.bounds.min_x).unwrap_or(0);
+        let local_y = u32::try_from(ty - paint.bounds.min_y).unwrap_or(0);
+        let pos = Vec2::new(count_to_f32(local_x) + 0.5, count_to_f32(local_y) + 0.5);
+        if polygon_alpha(pos, &paint.ring, paint.edge_feather) > AUTHORED_ARENA_ALPHA_MIN {
             return true;
         }
     }
@@ -2802,6 +3020,169 @@ mod tests {
             "small decals must still frame road edges right up to x=19"
         );
         assert!(canopy_count > 50, "canopies must populate clear interior");
+    }
+
+    #[test]
+    fn authored_region_polygons_keep_obstacles_out_while_allowing_unpainted_turf_decals() {
+        let raw = r#"{
+            "palette": {
+                "meadow": {
+                    "layers": [
+                        {
+                            "tier": "decal",
+                            "density": 1.0,
+                            "sprites": [{ "texture": "tuft.png", "weight": 1, "min_size_tiles": 0.4, "max_size_tiles": 0.6 }]
+                        },
+                        {
+                            "tier": "prop",
+                            "density": 1.0,
+                            "cell_step_tiles": 2,
+                            "sprites": [{ "texture": "boulder.png", "weight": 1, "min_size_tiles": 2.0, "max_size_tiles": 2.0 }]
+                        }
+                    ]
+                }
+            }
+        }"#;
+        let table = ClutterConfig::from_json(raw)
+            .and_then(|c| c.resolve(&PALETTE))
+            .expect("valid arena clearance table");
+
+        let coord = ChunkCoord::new(CubeFace::PosZ, FACE_CHUNKS / 2, FACE_CHUNKS / 2).expect("ok");
+        let cover = uniform_cover(coord, 0);
+        let origin = coord.origin_tile();
+        let arena = RegionPaint {
+            face: coord.face,
+            bounds: RegionBounds {
+                min_x: i64::from(origin.x) + 10,
+                min_y: i64::from(origin.y) + 10,
+                max_x: i64::from(origin.x) + 30,
+                max_y: i64::from(origin.y) + 30,
+            },
+            ring: vec![
+                Vec2::new(0.0, 0.0),
+                Vec2::new(20.0, 0.0),
+                Vec2::new(20.0, 20.0),
+                Vec2::new(0.0, 20.0),
+            ],
+            edge_feather: 0.0,
+            layers: Vec::new(),
+        };
+        let world = ClutterWorldContext {
+            maps: None,
+            climate: None,
+            regions: std::slice::from_ref(&arena),
+            palette: None,
+        };
+
+        let sprites = chunk_clutter(&table, &cover, world);
+        let mut inside_decals = 0_usize;
+        let mut outside_props = 0_usize;
+        for s in &sprites {
+            let in_arena = (10..30).contains(&s.local_x) && (10..30).contains(&s.local_y);
+            match s.placement.tier {
+                ClutterTier::Decal if in_arena => inside_decals += 1,
+                ClutterTier::Prop => {
+                    assert!(
+                        !in_arena,
+                        "non-decal prop spawned inside authored encounter polygon at ({}, {})",
+                        s.local_x, s.local_y
+                    );
+                    outside_props += 1;
+                }
+                _ => {}
+            }
+        }
+        assert!(
+            inside_decals > 100,
+            "unpainted arena turf must retain decals"
+        );
+        assert!(
+            outside_props > 50,
+            "wilderness outside arena must retain props"
+        );
+    }
+
+    #[test]
+    fn cross_tier_exclusion_prevents_boulders_logs_and_trees_from_stacking() {
+        let raw = r#"{
+            "palette": {
+                "meadow": {
+                    "layers": [
+                        {
+                            "tier": "understory",
+                            "density": 1.0,
+                            "cell_step_tiles": 2,
+                            "sprites": [{ "texture": "cactus.png", "weight": 1, "min_size_tiles": 1.4, "max_size_tiles": 1.4 }]
+                        },
+                        {
+                            "tier": "prop",
+                            "density": 1.0,
+                            "cell_step_tiles": 4,
+                            "sprites": [{ "texture": "boulder.png", "weight": 1, "min_size_tiles": 2.4, "max_size_tiles": 2.4 }]
+                        },
+                        {
+                            "tier": "prop",
+                            "density": 1.0,
+                            "cell_step_tiles": 4,
+                            "cluster_seed_offset": 99,
+                            "sprites": [{ "texture": "log.png", "weight": 1, "min_size_tiles": 2.6, "max_size_tiles": 2.6 }]
+                        },
+                        {
+                            "tier": "canopy",
+                            "density": 1.0,
+                            "cell_step_tiles": 5,
+                            "sprites": [{ "texture": "pine.png", "weight": 1, "min_size_tiles": 3.6, "max_size_tiles": 3.6 }]
+                        }
+                    ]
+                }
+            }
+        }"#;
+        let table = ClutterConfig::from_json(raw)
+            .and_then(|c| c.resolve(&PALETTE))
+            .expect("valid multi-layer exclusion table");
+        let coord = ChunkCoord::new(CubeFace::PosZ, 12, 14).expect("ok");
+        let cover = uniform_cover(coord, 0);
+        let sprites = chunk_clutter(&table, &cover, ClutterWorldContext::default());
+        assert!(
+            sprites
+                .iter()
+                .any(|s| s.placement.tier == ClutterTier::Canopy)
+        );
+        assert!(
+            sprites
+                .iter()
+                .any(|s| s.placement.tier == ClutterTier::Prop)
+        );
+        assert!(
+            sprites
+                .iter()
+                .any(|s| s.placement.tier == ClutterTier::Understory)
+        );
+
+        for (i, a) in sprites.iter().enumerate() {
+            let ca = sprite_chunk_center(a.local_x, a.local_y, a.placement.offset_tiles);
+            for b in &sprites[(i + 1)..] {
+                if a.placement.layer == b.placement.layer {
+                    continue;
+                }
+                let cb = sprite_chunk_center(b.local_x, b.local_y, b.placement.offset_tiles);
+                let dist = ca.distance(cb);
+                match (a.placement.tier, b.placement.tier) {
+                    (ClutterTier::Prop, ClutterTier::Canopy)
+                    | (ClutterTier::Canopy, ClutterTier::Prop) => {
+                        assert!(dist >= 1.44, "prop stacked under canopy ({dist:.2} tiles)");
+                    }
+                    (ClutterTier::Prop, ClutterTier::Prop) => {
+                        assert!(dist >= 1.54, "two prop layers stacked ({dist:.2} tiles)");
+                    }
+                    (ClutterTier::Understory, ClutterTier::Prop)
+                    | (ClutterTier::Prop, ClutterTier::Understory) => {
+                        assert!(dist >= 1.04, "understory inside prop ({dist:.2} tiles)");
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
 
     #[test]

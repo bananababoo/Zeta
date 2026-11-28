@@ -117,12 +117,14 @@ const WET_TINT: [f32; 3] = [0.95, 1.02, 0.99];
 const CANOPY_SHADOW_TINT: [f32; 3] = [0.29, 0.41, 0.35];
 const CANOPY_SUN_TINT: [f32; 3] = [1.35, 1.27, 1.03];
 /// Subtle open-sky cloud and sun-patch tint for meadows, savannas, and open terrain.
-const OPEN_CLOUD_TINT: [f32; 3] = [0.93, 0.95, 0.99];
-const OPEN_SUN_TINT: [f32; 3] = [1.07, 1.05, 0.99];
+const OPEN_CLOUD_TINT: [f32; 3] = [0.92, 0.94, 0.99];
+const OPEN_SUN_TINT: [f32; 3] = [1.08, 1.06, 0.99];
 /// Glacial ice-blue drift shadow and warm sunlit snow crest tints so snowfields stay sculpted
 /// and colorful instead of clipping to flat white.
 const SNOW_SHADOW_TINT: [f32; 3] = [0.62, 0.74, 0.95];
 const SNOW_SUN_TINT: [f32; 3] = [0.96, 0.95, 0.92];
+/// Sun-baked warm sandstone/ochre bedrock tint on non-freezing arid exposed rock escarpments.
+const ARID_ROCK_TINT: [f32; 3] = [1.34, 0.96, 0.68];
 /// Seeds for open-sky cloud patches and wind-sculpted snowdrift shading on the unit sphere.
 const OPEN_SKY_SEED: u64 = 0x6F70_656E_736B_7901;
 const SNOW_DRIFT_SEED: u64 = 0x736E_6F77_6472_6674;
@@ -577,6 +579,7 @@ struct TileShadeSample {
     moisture: f32,
     foliage: f32,
     snow_weight: f32,
+    arid_rock_weight: f32,
     shore_tiles: f32,
     rock_crevice_ao: f32,
 }
@@ -653,6 +656,11 @@ fn bake_cover_and_shade(
                 moisture: tile_climate.moisture.clamp(0.0, 1.0),
                 foliage: tile_climate.foliage.clamp(0.0, 1.0),
                 snow_weight: if kind == GroundCover::Snow { 1.0 } else { 0.0 },
+                arid_rock_weight: if kind == GroundCover::Rock && tile_climate.temperature > -5.0 {
+                    1.0 - smoothstep(0.10, 0.26, tile_climate.moisture)
+                } else {
+                    0.0
+                },
                 shore_tiles: f32::from(shore[win_idx]),
                 rock_crevice_ao,
             });
@@ -836,6 +844,7 @@ fn bilerp_tile_shade(
         moisture: blend(|s| s.moisture),
         foliage: blend(|s| s.foliage),
         snow_weight: blend(|s| s.snow_weight),
+        arid_rock_weight: blend(|s| s.arid_rock_weight),
         shore_tiles: blend(|s| s.shore_tiles),
         rock_crevice_ao: blend(|s| s.rock_crevice_ao),
     }
@@ -922,18 +931,30 @@ fn land_shade_rgb(sample: &TileShadeSample, unpainted: f32) -> [f32; 3] {
         [1.0; 3]
     };
 
-    // Subtle open-sky cloud/sunbeam relief keeps meadows and savannas from reading flat.
+    // Multi-scale open-sky cloud and micro-undulation relief keeps meadows, savannas, and beaches sculpted.
     let open_strength = (1.0 - canopy_strength) * unpainted * (1.0 - snow);
     let open_tint = if open_strength > 0.001 {
-        let cloud = 0.65
-            * sphere_noise_signed(sample.unit_vec, TILES_PER_RADIAN / 18.0, OPEN_SKY_SEED)
-            + 0.35
+        let cloud = 0.30
+            * sphere_noise_signed(sample.unit_vec, TILES_PER_RADIAN / 22.0, OPEN_SKY_SEED)
+            + 0.28
                 * sphere_noise_signed(
                     sample.unit_vec,
-                    TILES_PER_RADIAN / 5.5,
+                    TILES_PER_RADIAN / 10.5,
                     OPEN_SKY_SEED ^ 0x1111,
+                )
+            + 0.24
+                * sphere_noise_signed(
+                    sample.unit_vec,
+                    TILES_PER_RADIAN / 4.6,
+                    OPEN_SKY_SEED ^ 0x3333,
+                )
+            + 0.18
+                * sphere_noise_signed(
+                    sample.unit_vec,
+                    TILES_PER_RADIAN / 1.48,
+                    OPEN_SKY_SEED ^ 0x5555,
                 );
-        let open_t = smoothstep(-0.58, 0.58, cloud);
+        let open_t = smoothstep(-0.54, 0.54, cloud);
         [0_usize, 1, 2].map(|c| {
             let target = OPEN_CLOUD_TINT[c] + (OPEN_SUN_TINT[c] - OPEN_CLOUD_TINT[c]) * open_t;
             1.0 + (target - 1.0) * open_strength
@@ -970,6 +991,8 @@ fn land_shade_rgb(sample: &TileShadeSample, unpainted: f32) -> [f32; 3] {
 
     let ao = sample.rock_crevice_ao;
     let rock_tint = [1.0 - ao * 1.05, 1.0 - ao, 1.0 - ao * 0.88];
+    let arid_rock = sample.arid_rock_weight.clamp(0.0, 1.0) * unpainted;
+    let arid_rock_tint = [0_usize, 1, 2].map(|c| 1.0 + (ARID_ROCK_TINT[c] - 1.0) * arid_rock);
 
     [0_usize, 1, 2].map(|c| {
         hill_factor
@@ -980,23 +1003,53 @@ fn land_shade_rgb(sample: &TileShadeSample, unpainted: f32) -> [f32; 3] {
             * snow_tint[c]
             * shore_tint[c]
             * rock_tint[c]
+            * arid_rock_tint[c]
     })
 }
 
 fn water_shade_rgb(sample: &TileShadeSample) -> [f32; 3] {
+    const WATER_WAVE_OCTAVES: [(f64, f32, u64); 6] = [
+        (28.0, 0.19, 0x0000),
+        (13.6, 0.22, 0x1357),
+        (6.0, 0.21, 0x2468),
+        (2.8, 0.16, 0x369C),
+        (1.42, 0.13, 0x5555),
+        (0.82, 0.09, 0x7777),
+    ];
     let depth_ft = (-sample.continuous_elevation_ft).max(0.0);
     let surf_to_shelf = smoothstep(0.0, 28.0, depth_ft);
     let shelf_to_deep = smoothstep(28.0, 280.0, depth_ft);
-    let near_shore = 1.0 - smoothstep(1.0, 9.0, sample.shore_tiles);
-    let shoal =
-        sphere_noise_signed(sample.unit_vec, TILES_PER_RADIAN / 18.0, WATER_SHOAL_SEED) * 0.04;
-    let hill_factor = 0.86 + 0.26 * sample.hillshade + shoal;
+    let shoal_macro =
+        sphere_noise_signed(sample.unit_vec, TILES_PER_RADIAN / 28.0, WATER_SHOAL_SEED);
+    let shoal_med = sphere_noise_signed(
+        sample.unit_vec,
+        TILES_PER_RADIAN / 6.0,
+        WATER_SHOAL_SEED ^ 0x2468,
+    );
+    let wave_sum: f32 = WATER_WAVE_OCTAVES
+        .iter()
+        .map(|&(feature_tiles, weight, salt)| {
+            sphere_noise_signed(
+                sample.unit_vec,
+                TILES_PER_RADIAN / feature_tiles,
+                WATER_SHOAL_SEED ^ salt,
+            ) * weight
+        })
+        .sum();
+    let shore_wobble = if sample.shore_tiles < 15.0 {
+        ((0.55 * shoal_macro + 0.45 * shoal_med) * 2.8).clamp(-1.0, 1.0) * 5.2
+    } else {
+        0.0
+    };
+    let near_shore = 1.0 - smoothstep(1.0, 9.5, sample.shore_tiles + shore_wobble);
+    let wave_relief = (wave_sum * 2.75).clamp(-1.0, 1.0) * 0.24;
+    let hill_factor = (0.86 + 0.26 * sample.hillshade + wave_relief).max(0.50);
 
     [0_usize, 1, 2].map(|c| {
         let shelf =
             SHALLOW_SURF_TINT[c] + (COASTAL_SHELF_TINT[c] - SHALLOW_SURF_TINT[c]) * surf_to_shelf;
         let deep = shelf + (DEEP_OCEAN_TINT[c] - shelf) * shelf_to_deep;
-        let littoral = deep + (SHALLOW_SURF_TINT[c] - deep) * (near_shore * 0.40);
+        let littoral = deep + (SHALLOW_SURF_TINT[c] - deep) * (near_shore * 0.36);
         hill_factor * littoral
     })
 }
@@ -1646,9 +1699,26 @@ mod tests {
             moisture: 0.5,
             foliage: 0.1,
             snow_weight: 0.0,
+            arid_rock_weight: 0.0,
             shore_tiles: 1.0,
             rock_crevice_ao: 0.0,
         };
+        let arid_rock = TileShadeSample {
+            moisture: 0.10,
+            shore_tiles: 12.0,
+            arid_rock_weight: 1.0,
+            ..wet_beach
+        };
+        let cold_rock = TileShadeSample {
+            arid_rock_weight: 0.0,
+            ..arid_rock
+        };
+        let arid_rgb = subtile_shade_rgb(&arid_rock, 0.0);
+        let cold_rgb = subtile_shade_rgb(&cold_rock, 0.0);
+        assert!(
+            arid_rgb[0] > cold_rgb[0] * 1.20 && arid_rgb[2] < cold_rgb[2] * 0.80,
+            "arid sandstone bedrock must warm up relative to cold alpine rock: {arid_rgb:?} vs {cold_rgb:?}"
+        );
         let dry_inland = TileShadeSample {
             shore_tiles: 12.0,
             ..wet_beach
