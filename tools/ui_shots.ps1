@@ -15,12 +15,8 @@ $ErrorActionPreference = 'Continue'
 $repo = Split-Path $PSScriptRoot -Parent
 Set-Location $repo
 
-if (-not $env:CARGO_BUILD_JOBS) { $env:CARGO_BUILD_JOBS = '4' }
-
-# rustup installs cargo outside PATH on some machines, so fall back to the default install folder.
-$cargo = (Get-Command cargo -ErrorAction SilentlyContinue).Source
-if (-not $cargo) { $cargo = Join-Path $env:USERPROFILE '.cargo\bin\cargo.exe' }
-if (-not (Test-Path $cargo)) { Write-Host 'cargo not found. Install Rust with rustup.'; exit 1 }
+. (Join-Path $PSScriptRoot 'cargo_env.ps1')
+if (-not $cargo -or -not (Test-Path $cargo)) { Write-Host 'cargo not found. Install Rust with rustup.'; exit 1 }
 
 $network = @()
 if ($Offline) { $network = @('--offline') }
