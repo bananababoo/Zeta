@@ -8,9 +8,16 @@
       "clutter": true
     },
     {
+      "id": "grass_clover",
+      "texture": "terrain/palette/grass_clover.png",
+      "tiles_per_repeat": 4,
+      "ground_cover": "lush_grass",
+      "clutter": true
+    },
+    {
       "id": "grass_meadow",
       "texture": "terrain/palette/grass_meadow.png",
-      "tiles_per_repeat": 3,
+      "tiles_per_repeat": 4,
       "ground_cover": "grass",
       "clutter": true
     },
@@ -31,22 +38,36 @@
     {
       "id": "grass_savanna",
       "texture": "terrain/palette/grass_savanna.png",
-      "tiles_per_repeat": 3,
+      "tiles_per_repeat": 4,
       "ground_cover": "dry_grass",
       "clutter": true
     },
     {
       "id": "grass_cold",
       "texture": "terrain/palette/grass_cold.png",
-      "tiles_per_repeat": 6,
+      "tiles_per_repeat": 5,
       "ground_cover": "tundra",
       "clutter": true
     },
     {
       "id": "tundra",
       "texture": "terrain/palette/tundra.png",
-      "tiles_per_repeat": 5,
+      "tiles_per_repeat": 4,
       "ground_cover": "tundra",
+      "clutter": true
+    },
+    {
+      "id": "tundra_lichen",
+      "texture": "terrain/palette/tundra_lichen.png",
+      "tiles_per_repeat": 4,
+      "ground_cover": "tundra",
+      "clutter": true
+    },
+    {
+      "id": "forest_floor_moss",
+      "texture": "terrain/palette/forest_floor_moss.png",
+      "tiles_per_repeat": 4,
+      "ground_cover": "forest_floor",
       "clutter": true
     },
     {
@@ -57,9 +78,16 @@
       "clutter": true
     },
     {
+      "id": "forest_floor_pine",
+      "texture": "terrain/palette/forest_floor_pine.png",
+      "tiles_per_repeat": 4,
+      "ground_cover": "forest_floor",
+      "clutter": true
+    },
+    {
       "id": "swamp",
       "texture": "terrain/palette/swamp.png",
-      "tiles_per_repeat": 6,
+      "tiles_per_repeat": 5,
       "ground_cover": "swamp",
       "clutter": true
     },
@@ -68,7 +96,7 @@
       "texture": "terrain/palette/mud.png",
       "tiles_per_repeat": 4,
       "ground_cover": "swamp",
-      "clutter": false
+      "clutter": true
     },
     {
       "id": "dirt",
@@ -80,49 +108,63 @@
     {
       "id": "dirt_dry",
       "texture": "terrain/palette/dirt_dry.png",
-      "tiles_per_repeat": 3,
+      "tiles_per_repeat": 4,
       "ground_cover": "dirt",
+      "clutter": true
+    },
+    {
+      "id": "rock_slate",
+      "texture": "terrain/palette/rock_slate.png",
+      "tiles_per_repeat": 5,
+      "ground_cover": "rock",
       "clutter": true
     },
     {
       "id": "rock_gray",
       "texture": "terrain/palette/rock_gray.png",
-      "tiles_per_repeat": 6,
-      "ground_cover": "rock",
-      "clutter": true
-    },
-    {
-      "id": "rock_brown",
-      "texture": "terrain/palette/rock_brown.png",
-      "tiles_per_repeat": 6,
+      "tiles_per_repeat": 5,
       "ground_cover": "rock",
       "clutter": true
     },
     {
       "id": "rock_mountain",
       "texture": "terrain/palette/rock_mountain.png",
-      "tiles_per_repeat": 6,
+      "tiles_per_repeat": 5,
+      "ground_cover": "rock",
+      "clutter": true
+    },
+    {
+      "id": "rock_brown",
+      "texture": "terrain/palette/rock_brown.png",
+      "tiles_per_repeat": 5,
+      "ground_cover": "rock",
+      "clutter": true
+    },
+    {
+      "id": "rock_sandstone",
+      "texture": "terrain/palette/rock_sandstone.png",
+      "tiles_per_repeat": 5,
       "ground_cover": "rock",
       "clutter": true
     },
     {
       "id": "rock_snow",
       "texture": "terrain/palette/rock_snow.png",
-      "tiles_per_repeat": 10,
+      "tiles_per_repeat": 5,
       "ground_cover": "snow",
       "clutter": true
     },
     {
       "id": "snow",
       "texture": "terrain/palette/snow.png",
-      "tiles_per_repeat": 6,
+      "tiles_per_repeat": 5,
       "ground_cover": "snow",
       "clutter": true
     },
     {
       "id": "ice",
       "texture": "terrain/palette/ice.png",
-      "tiles_per_repeat": 6,
+      "tiles_per_repeat": 5,
       "clutter": false
     },
     {
@@ -133,8 +175,22 @@
       "clutter": true
     },
     {
+      "id": "beach_wet",
+      "texture": "terrain/palette/beach_wet.png",
+      "tiles_per_repeat": 4,
+      "ground_cover": "beach",
+      "clutter": true
+    },
+    {
       "id": "sand_desert",
       "texture": "terrain/palette/sand_desert.png",
+      "tiles_per_repeat": 4,
+      "ground_cover": "desert_sand",
+      "clutter": true
+    },
+    {
+      "id": "sand_dunes",
+      "texture": "terrain/palette/sand_dunes.png",
       "tiles_per_repeat": 5,
       "ground_cover": "desert_sand",
       "clutter": true

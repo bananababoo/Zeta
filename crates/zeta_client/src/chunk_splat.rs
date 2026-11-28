@@ -114,15 +114,15 @@ const WATER_SHOAL_SEED: u64 = 0x7761_7465_7273_686F;
 const DRY_TINT: [f32; 3] = [1.03, 1.00, 0.93];
 const WET_TINT: [f32; 3] = [0.95, 1.02, 0.99];
 /// Deep mossy grove shade tint and warm golden clearing sunbeam tint under forest canopy.
-const CANOPY_SHADOW_TINT: [f32; 3] = [0.42, 0.55, 0.48];
-const CANOPY_SUN_TINT: [f32; 3] = [1.20, 1.15, 0.98];
+const CANOPY_SHADOW_TINT: [f32; 3] = [0.29, 0.41, 0.35];
+const CANOPY_SUN_TINT: [f32; 3] = [1.35, 1.27, 1.03];
 /// Subtle open-sky cloud and sun-patch tint for meadows, savannas, and open terrain.
-const OPEN_CLOUD_TINT: [f32; 3] = [0.91, 0.95, 0.99];
-const OPEN_SUN_TINT: [f32; 3] = [1.09, 1.05, 0.98];
+const OPEN_CLOUD_TINT: [f32; 3] = [0.93, 0.95, 0.99];
+const OPEN_SUN_TINT: [f32; 3] = [1.07, 1.05, 0.99];
 /// Glacial ice-blue drift shadow and warm sunlit snow crest tints so snowfields stay sculpted
 /// and colorful instead of clipping to flat white.
-const SNOW_SHADOW_TINT: [f32; 3] = [0.68, 0.79, 0.97];
-const SNOW_SUN_TINT: [f32; 3] = [0.94, 0.93, 0.90];
+const SNOW_SHADOW_TINT: [f32; 3] = [0.62, 0.74, 0.95];
+const SNOW_SUN_TINT: [f32; 3] = [0.96, 0.95, 0.92];
 /// Seeds for open-sky cloud patches and wind-sculpted snowdrift shading on the unit sphere.
 const OPEN_SKY_SEED: u64 = 0x6F70_656E_736B_7901;
 const SNOW_DRIFT_SEED: u64 = 0x736E_6F77_6472_6674;
@@ -903,7 +903,7 @@ fn land_shade_rgb(sample: &TileShadeSample, unpainted: f32) -> [f32; 3] {
     let climate_tint = [0_usize, 1, 2].map(|c| DRY_TINT[c] + (WET_TINT[c] - DRY_TINT[c]) * wet);
     let snow = sample.snow_weight.clamp(0.0, 1.0);
 
-    let canopy_strength = smoothstep(0.32, 0.78, sample.foliage) * unpainted * (1.0 - snow * 0.85);
+    let canopy_strength = smoothstep(0.24, 0.52, sample.foliage) * unpainted * (1.0 - snow * 0.85);
     let canopy_tint = if canopy_strength > 0.001 {
         let raw_canopy: f32 = CANOPY_OCTAVES
             .iter()
@@ -1082,10 +1082,24 @@ fn gather_cover_scores(
     let mut scores = [0.0_f32; GroundCover::ALL.len()];
     let mut seen = [false; GroundCover::ALL.len()];
     if mixed_shoreline {
-        for &(x, y, weight) in &shore_taps {
-            let slot = cover_slot_index(cover[y * COVER_SIDE + x].kind);
-            scores[slot] += weight;
-            seen[slot] = true;
+        // Use a `4x4` cubic B-spline with gentle `0.42`-tile warp along shorelines so diagonal
+        // coastlines curve smoothly without `1`-tile sawtooth steps while staying aligned to
+        // tile passability.
+        let smooth_shore_shift = fraction + warp * 0.42 - Vec2::splat(0.5);
+        let s_floor = smooth_shore_shift.floor();
+        let s_blend = smooth_shore_shift - s_floor;
+        let s_col = f32_floor_to_i64(s_floor.x);
+        let s_row = f32_floor_to_i64(s_floor.y);
+        let swx = bspline_weights(s_blend.x);
+        let swy = bspline_weights(s_blend.y);
+        for (ky, &wy_val) in swy.iter().enumerate() {
+            let cy = cell_index(tile_row, s_row + index_to_i64(ky) - 1);
+            for (kx, &wx_val) in swx.iter().enumerate() {
+                let cx = cell_index(tile_col, s_col + index_to_i64(kx) - 1);
+                let slot = cover_slot_index(cover[cy * COVER_SIDE + cx].kind);
+                scores[slot] += wx_val * wy_val;
+                seen[slot] = true;
+            }
         }
         return (scores, seen, true);
     }

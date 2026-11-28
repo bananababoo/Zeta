@@ -27,8 +27,20 @@ const DIRT_PATCH_TILES: f64 = 20.0;
 const SWAMP_PATCH_TILES: f64 = 48.0;
 /// Seed of the beach width noise.
 const BEACH_PATCH_SEED: u64 = 0x2B3C_4D5E_6F70_8192;
-/// Typical length of a stretch of wider beach, in tiles.
-const BEACH_PATCH_TILES: f64 = 12.0;
+/// Typical length of a stretch of wider beach cove, in tiles.
+const BEACH_PATCH_TILES: f64 = 18.0;
+/// Smooth beach threshold in tiles from shore (perturbed by `±1.6` tiles of [`patch_noise`]).
+const BEACH_MAX_SHORE_DISTANCE: f32 = 4.2;
+/// Amplitude (in tiles) of the smooth sphere-space beach width undulation.
+const BEACH_NOISE_AMPLITUDE_TILES: f32 = 1.6;
+/// Seed of the coherent rocky outcrop patch noise on upland hills.
+const ROCK_OUTCROP_PATCH_SEED: u64 = 0x6D7E_8F90_A1B2_C3D4;
+/// Typical diameter of an exposed rocky crag patch on upland hills, in tiles.
+const ROCK_OUTCROP_PATCH_TILES: f64 = 40.0;
+/// Minimum elevation (feet) at which coherent upland rocky crag domes form.
+const ROCK_OUTCROP_MIN_ELEVATION_FT: i32 = 1_400;
+/// Minimum `patch_noise` value for an upland hill (`elevation_ft >= 1,400`) to expose a rock crag.
+const ROCK_OUTCROP_MIN_NOISE: f32 = 0.66;
 /// Seeds of the coherent threshold offsets ([`boundary_noise`]).
 const TEMPERATURE_OFFSET_SEED: u64 = 0x3C4D_5E6F_7081_92A3;
 const MOISTURE_OFFSET_SEED: u64 = 0x4D5E_6F70_8192_A3B4;
@@ -58,8 +70,6 @@ const ALPINE_SNOW_MIN_ELEVATION_FT: i32 = 8_000;
 /// Combined with the lapse rate this puts the snowline near 16,000 ft at the equator and
 /// near 8,500 ft at 45 degrees of latitude.
 const ALPINE_SNOW_MAX_TEMPERATURE_C: f32 = -6.0;
-/// Beach band width in tiles from the waterline (plus up to 2 tiles of hash jitter).
-const BEACH_SHORE_TILES: u8 = 3;
 /// Beaches only form on land this close to sea level (feet).
 const BEACH_MAX_ELEVATION_FT: i32 = 25;
 /// Moisture below this (after jitter) is open sand desert.
@@ -216,14 +226,16 @@ pub struct GroundCoverInput {
 /// 3. Snow: temperature at or below -12 °C, or at or below -6 °C on land 8,000 ft and up
 ///    (snowcaps); temperature is offset by up to ±1.5 °C of coherent noise.
 /// 4. Rock: alpine heights (10,000 ft and up) with sparse foliage, below the snowline.
-/// 5. Beach: a band 3-5 tiles wide from the waterline, at most 25 ft above sea level.
+/// 5. Beach: a smooth band (~2.6-5.8 tiles wide) from the waterline, at most 25 ft above sea
+///    level, modulated by sphere-space [`patch_noise`] so coves curve without stair-steps.
 /// 6. Desert sand: moisture below 0.12.
-/// 7. Swamp: flat land (no step to neighbors) at most 300 ft high, moisture 0.75 or more,
+/// 7. Rock: coherent upland rocky crag domes (`elevation_ft >= 1,400`) in high [`patch_noise`] pockets.
+/// 8. Swamp: flat land (no step to neighbors) at most 300 ft high, moisture 0.75 or more,
 ///    above 2 °C, inside low-frequency swamp pools.
-/// 8. Forest floor: foliage 0.55 or more.
-/// 9. Tundra: below -4 °C.
-/// 10. Dirt: low-frequency patches, more frequent where drier.
-/// 11. Dry grass below moisture 0.3, lush grass from moisture 0.6, grass otherwise.
+/// 9. Forest floor: foliage 0.55 or more.
+/// 10. Tundra: below -4 °C.
+/// 11. Dirt: low-frequency patches, more frequent where drier.
+/// 12. Dry grass below moisture 0.3, lush grass from moisture 0.6, grass otherwise.
 ///
 /// Temperature, moisture, and foliage get coherent sphere-space noise offsets (features from
 /// 36 to 400 tiles), so cover borders break into natural clumps whose share shifts gradually
@@ -266,20 +278,26 @@ pub fn ground_cover(input: &GroundCoverInput) -> GroundCover {
         return GroundCover::Rock;
     }
 
-    let beach_extra = if patch_noise(input.tile, BEACH_PATCH_TILES, BEACH_PATCH_SEED) < 0.0 {
-        0
-    } else {
-        2
-    };
-    if input.shore_distance_tiles <= BEACH_SHORE_TILES + beach_extra
-        && sample.elevation_ft <= BEACH_MAX_ELEVATION_FT
-    {
+    let smooth_shore = f32::from(input.shore_distance_tiles)
+        + patch_noise(input.tile, BEACH_PATCH_TILES, BEACH_PATCH_SEED)
+            * BEACH_NOISE_AMPLITUDE_TILES;
+    if smooth_shore <= BEACH_MAX_SHORE_DISTANCE && sample.elevation_ft <= BEACH_MAX_ELEVATION_FT {
         return GroundCover::Beach;
     }
 
     let moisture = climate.moisture + offset(MOISTURE_OFFSET_SEED) * 0.04;
     if moisture < DESERT_MAX_MOISTURE {
         return GroundCover::DesertSand;
+    }
+
+    if sample.elevation_ft >= ROCK_OUTCROP_MIN_ELEVATION_FT
+        && patch_noise(
+            input.tile,
+            ROCK_OUTCROP_PATCH_TILES,
+            ROCK_OUTCROP_PATCH_SEED,
+        ) > ROCK_OUTCROP_MIN_NOISE
+    {
+        return GroundCover::Rock;
     }
 
     if input.slope_step_ft == 0
@@ -735,6 +753,38 @@ mod tests {
             shore_distances(&all_land, 3, 3)
                 .iter()
                 .all(|&d| d == SHORE_DISTANCE_MAX_TILES)
+        );
+    }
+
+    #[test]
+    fn upland_hills_expose_coherent_rock_outcrops_and_beaches_sweep_smoothly() {
+        let mut rock_on_upland = 0_u32;
+        let mut grass_on_upland = 0_u32;
+        let mut beach_at_four = 0_u32;
+        let mut inland_at_four = 0_u32;
+        for tile in tiles(4_000) {
+            match classify(tile, land(1_600), climate(14.0, 0.5, 0.3), 5, 16) {
+                GroundCover::Rock => rock_on_upland += 1,
+                GroundCover::Grass | GroundCover::Dirt => grass_on_upland += 1,
+                other => panic!("unexpected {other:?} on upland hill"),
+            }
+            // Rolling polar snowfields stay snow on gentle 5-ft drifts.
+            assert_eq!(
+                classify(tile, land(1_600), climate(-22.0, 0.5, 0.0), 5, 16),
+                GroundCover::Snow
+            );
+            match classify(tile, land(8), climate(15.0, 0.6, 0.3), 0, 4) {
+                GroundCover::Beach => beach_at_four += 1,
+                _ => inland_at_four += 1,
+            }
+        }
+        assert!(
+            rock_on_upland > 20 && grass_on_upland > rock_on_upland * 4,
+            "expected occasional upland rock crags without contour striping, got rock={rock_on_upland} grass={grass_on_upland}"
+        );
+        assert!(
+            beach_at_four > 400 && inland_at_four > 400,
+            "expected smooth beach variation at shore=4, got beach={beach_at_four} inland={inland_at_four}"
         );
     }
 

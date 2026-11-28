@@ -430,47 +430,61 @@ def synth_gnarled_root_trunk(seed: int, n_roots: int = 9, size: int = 512) -> np
         bark_grain[y_min:y_max, x_min:x_max] = np.where(take, ridges, bark_grain[y_min:y_max, x_min:x_max])
         wood_mask[y_min:y_max, x_min:x_max] |= inside
 
-    # Broad weathered central trunk crown blending smoothly into radial root buttresses
+    # Broad weathered central trunk crown with organic heartwood clefts & furrowed bark flow
     dx, dy = xx - cx, yy - cy
     rad = np.hypot(dx, dy)
     ang_grid = np.arctan2(dy, dx)
-    flute = 1.0 + 0.18 * np.cos(ang_grid * n_roots + 0.4) + 0.14 * (noise_w - 0.5)
-    core_r = size * 0.125 * flute
+    flute = 1.0 + 0.22 * np.cos(ang_grid * n_roots + 0.4) + 0.18 * (noise_w - 0.5)
+    core_r = size * 0.118 * flute
     core_mask = rad < core_r
-    core_blend = np.clip(1.0 - rad / np.maximum(core_r * 1.35, 1.0), 0.0, 1.0)
-    core_h = 0.74 + 0.24 * np.clip(1.0 - (rad / np.maximum(core_r, 1.0)) ** 2, 0.0, 1.0) + 0.07 * noise_w
+    core_blend = np.clip(1.0 - rad / np.maximum(core_r * 1.25, 1.0), 0.0, 1.0)
+    # Sculpted burls and central weather-split hollow instead of a flat dome
+    burl_tex = warped_fbm(size, seed=seed + 149, min_freq=7, max_freq=52, warp_px=11.0)
+    cleft_d = np.hypot((dx - 6.0) * 0.85, (dy + 4.0) * 1.25) + (noise_w - 0.5) * 14.0
+    in_cleft = cleft_d < size * 0.038
+    core_h = (
+        0.62
+        + 0.24 * np.clip(1.0 - (rad / np.maximum(core_r, 1.0)) ** 2, 0.0, 1.0)
+        + 0.16 * burl_tex
+        - np.where(in_cleft, 0.34, 0.0)
+    )
     wood_mask |= core_mask
     height = np.maximum(height, np.where(core_mask, core_h, 0.0))
-    # Radial bark flow on central heartwood (eliminates inner bullseye stripes!)
-    radial_bark = 0.5 + 0.5 * np.sin(ang_grid * (n_roots * 2.0) + noise_w * 4.5)
-    bark_grain = bark_grain * (1.0 - core_blend) + (0.6 * grain_ang + 0.4 * radial_bark) * core_blend
+    radial_bark = (
+        0.48 * burl_tex
+        + 0.32 * (0.5 + 0.5 * np.sin(ang_grid * (n_roots * 2.0) + noise_w * 6.2))
+        + 0.20 * grain_ang
+    )
+    bark_grain = bark_grain * (1.0 - core_blend) + radial_bark * core_blend
 
-    # Tucked woodland moss cushions ONLY in root V-crotches (no black puddle background!)
+    # Tucked woodland moss cushions in root V-crotches AND one mossy pocket on the trunk collar
     dist_to_wood = ndimage.distance_transform_edt(~wood_mask).astype(np.float32)
     moss_field = warped_fbm(size, seed=seed + 131, min_freq=4, max_freq=22, warp_px=10.0)
-    crotch_moss = (~wood_mask) & (rad > size * 0.08) & (rad < size * 0.24) & (dist_to_wood < 11.0) & (moss_field > 0.56)
-    crotch_moss = ndimage.binary_opening(ndimage.binary_closing(crotch_moss, iterations=2), iterations=1)
-    full_mask = wood_mask | crotch_moss
+    crotch_moss = (~wood_mask) & (rad > size * 0.08) & (rad < size * 0.24) & (dist_to_wood < 11.0) & (moss_field > 0.54)
+    collar_moss = wood_mask & (rad < size * 0.14) & (moss_field > 0.64) & (~in_cleft)
+    all_moss = ndimage.binary_opening(ndimage.binary_closing(crotch_moss | collar_moss, iterations=2), iterations=1)
+    full_mask = wood_mask | all_moss
 
     # Warm weathered oak-brown bark palette matching reference battlemap trunks
     fine = periodic_fbm(size, min_freq=12, max_freq=120, beta=1.5, seed=seed + 88)
-    c_bark_dark = np.array([50.0, 36.0, 25.0], dtype=np.float32)
-    c_bark_mid = np.array([106.0, 82.0, 56.0], dtype=np.float32)
-    c_bark_top = np.array([150.0, 122.0, 88.0], dtype=np.float32)
+    c_bark_dark = np.array([44.0, 31.0, 21.0], dtype=np.float32)
+    c_bark_mid = np.array([102.0, 78.0, 52.0], dtype=np.float32)
+    c_bark_top = np.array([146.0, 118.0, 84.0], dtype=np.float32)
 
-    t_wood = np.clip(0.42 * height + 0.38 * bark_grain + 0.20 * fine, 0.0, 1.0)[..., None]
+    t_wood = np.clip(0.40 * height + 0.40 * bark_grain + 0.20 * fine, 0.0, 1.0)[..., None]
     rgb = np.where(
         t_wood < 0.52,
         c_bark_dark + (c_bark_mid - c_bark_dark) * (t_wood / 0.52),
         c_bark_mid + (c_bark_top - c_bark_mid) * ((t_wood - 0.52) / 0.48),
     )
+    rgb = np.where(in_cleft[..., None], rgb * 0.52, rgb)
 
     wood_edt = ndimage.distance_transform_edt(wood_mask).astype(np.float32)
-    # Keep dark bark ink fissures along radiating roots while keeping central trunk heart smooth
-    outer_root_zone = np.clip((rad - core_r * 0.85) / 18.0, 0.0, 1.0)
-    fissure = np.clip((0.23 - bark_grain) * 4.2, 0.0, 0.58) * wood_mask * (wood_edt > 2.2) * outer_root_zone
-    ink = np.maximum(ink * outer_root_zone, fissure)
-    synth_moss_overlay(rgb, height, ink, crotch_moss, seed=seed + 17)
+    fissure = np.clip((0.26 - bark_grain) * 4.0, 0.0, 0.64) * wood_mask * (wood_edt > 2.2)
+    cleft_edt = ndimage.distance_transform_edt(~in_cleft).astype(np.float32)
+    cleft_ink = np.clip(2.2 - cleft_edt, 0.0, 1.0) * core_mask * 0.82
+    ink = np.maximum(np.maximum(ink, fissure), cleft_ink)
+    synth_moss_overlay(rgb, height, ink, all_moss, seed=seed + 17)
 
     out = shade_height_painterly(height, full_mask, rgb, ink_creases=ink, bevel_strength=0.52, outer_ink_px=2.2, seed=seed)
     return trim_and_fit_rgba(out, max_dim=size, pad_frac=0.04)
@@ -638,134 +652,167 @@ def synth_stepped_boulder(
     n_steps: int = 5,
     base_grain_rgb: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Synthesize terraced/stepped angular battlemap cliff boulder (matching reference lower-right boulder)."""
+    """Synthesize asymmetric multi-block terraced battlemap crag boulder (zero concentric bullseye)."""
     rng = np.random.default_rng(seed)
     yy, xx = np.meshgrid(np.arange(size, dtype=np.float32), np.arange(size, dtype=np.float32), indexing="ij")
     cx, cy = size * 0.5, size * 0.5
 
     palettes = {
-        "slate_mossy": (np.array([58.0, 60.0, 58.0]), np.array([106.0, 108.0, 104.0]), np.array([162.0, 162.0, 154.0])),
-        "forest_mossy": (np.array([56.0, 60.0, 52.0]), np.array([98.0, 102.0, 92.0]), np.array([144.0, 146.0, 134.0])),
-        "sandstone": (np.array([104.0, 56.0, 36.0]), np.array([166.0, 98.0, 58.0]), np.array([214.0, 148.0, 92.0])),
-        "sandstone_crag": (np.array([96.0, 58.0, 38.0]), np.array([154.0, 96.0, 58.0]), np.array([198.0, 138.0, 86.0])),
-        "snow_crag": (np.array([56.0, 62.0, 68.0]), np.array([98.0, 106.0, 114.0]), np.array([146.0, 152.0, 160.0])),
-        "coastal_wet": (np.array([36.0, 42.0, 44.0]), np.array([68.0, 76.0, 78.0]), np.array([112.0, 118.0, 118.0])),
+        "slate_mossy": (np.array([68.0, 71.0, 67.0]), np.array([106.0, 109.0, 103.0]), np.array([148.0, 149.0, 140.0])),
+        "forest_mossy": (np.array([64.0, 68.0, 59.0]), np.array([100.0, 104.0, 92.0]), np.array([140.0, 142.0, 128.0])),
+        "sandstone": (np.array([108.0, 64.0, 42.0]), np.array([162.0, 102.0, 64.0]), np.array([208.0, 146.0, 94.0])),
+        "sandstone_crag": (np.array([102.0, 64.0, 44.0]), np.array([152.0, 98.0, 62.0]), np.array([194.0, 138.0, 88.0])),
+        "snow_crag": (np.array([72.0, 78.0, 84.0]), np.array([108.0, 115.0, 122.0]), np.array([146.0, 152.0, 158.0])),
+        "coastal_wet": (np.array([46.0, 52.0, 54.0]), np.array([78.0, 86.0, 88.0]), np.array([118.0, 124.0, 122.0])),
     }
     c_base, c_mid, c_cap = [x.astype(np.float32) for x in palettes[style]]
 
-    warp = warped_fbm(size, seed=seed + 31, min_freq=3, max_freq=36, warp_px=16.0)
-    fine = periodic_fbm(size, min_freq=10, max_freq=110, beta=1.55, seed=seed + 53)
-
-    # Angular faceted rock field (max of half-planes -> chiseled polygonal rock facets + warp!)
-    n_facets = rng.integers(7, 10)
-    facet_angs = np.sort(rng.uniform(0, 2 * math.pi, size=n_facets))
-    # Ensure no gap > pi*0.65 so polygon stays closed and compact
-    facet_angs = np.linspace(0, 2 * math.pi, n_facets, endpoint=False) + rng.uniform(-0.22, 0.22, size=n_facets)
-    aspect_x = rng.uniform(0.84, 1.15)
-    aspect_y = rng.uniform(0.78, 1.08)
+    warp = warped_fbm(size, seed=seed + 31, min_freq=3, max_freq=36, warp_px=17.0)
+    fine = periodic_fbm(size, min_freq=10, max_freq=110, beta=1.50, seed=seed + 53)
 
     height = np.zeros((size, size), dtype=np.float32)
     mask = np.zeros((size, size), dtype=bool)
     rgb = np.zeros((size, size, 3), dtype=np.float32)
     ink = np.zeros((size, size), dtype=np.float32)
 
-    # Off-center summit drift so SE or NW faces have wider terraced steps like the reference boulder!
-    drift_x = rng.uniform(-24.0, 26.0)
-    drift_y = rng.uniform(-22.0, 22.0)
+    # Compose 3 interlocking angular rock masses (1 main stair-stepped cliff + 2 flanking blocks)
+    main_ang = rng.uniform(0.0, 2.0 * math.pi)
+    flank1_ang = main_ang + rng.uniform(1.85, 2.45)
+    flank2_ang = main_ang - rng.uniform(1.75, 2.35)
+    blocks = [
+        # (center_x, center_y, outer_rad, steps_count, cliff_drift_px, max_h)
+        (
+            cx - math.cos(main_ang) * size * 0.05,
+            cy - math.sin(main_ang) * size * 0.05,
+            size * 0.35,
+            n_steps,
+            size * 0.135,
+            0.92,
+        ),
+        (
+            cx + math.cos(flank1_ang) * size * 0.19,
+            cy + math.sin(flank1_ang) * size * 0.18,
+            size * 0.21,
+            max(2, n_steps - 2),
+            size * 0.065,
+            0.66,
+        ),
+        (
+            cx + math.cos(flank2_ang) * size * 0.17,
+            cy + math.sin(flank2_ang) * size * 0.17,
+            size * 0.17,
+            2,
+            size * 0.045,
+            0.52,
+        ),
+    ]
 
-    for s in range(n_steps):
-        frac = s / max(n_steps - 1, 1)
-        scx = cx + drift_x * frac
-        scy = cy + drift_y * frac
-        rad = size * (0.40 - 0.23 * frac)
-        # Faceted distance
-        dx = (xx - scx) / aspect_x + (warp - 0.5) * 34.0
-        dy = (yy - scy) / aspect_y + (periodic_fbm(size, 3, 24, seed=seed + 70 + s) - 0.5) * 30.0
+    for b_i, (bcx, bcy, b_rad, b_steps, b_drift, b_max_h) in enumerate(blocks):
+        n_facets = int(rng.integers(7, 10))
+        facet_angs = np.linspace(0, 2 * math.pi, n_facets, endpoint=False) + rng.uniform(-0.24, 0.24, size=n_facets)
+        facet_r_mult = rng.uniform(0.84, 1.12, size=n_facets)
+        aspect_x = rng.uniform(0.80, 1.18)
+        aspect_y = rng.uniform(0.76, 1.12)
+        d_ang = main_ang + b_i * 1.15
+        drift_vx = math.cos(d_ang) * b_drift
+        drift_vy = math.sin(d_ang) * b_drift
 
-        poly_d = np.zeros_like(xx)
-        for fi, fa in enumerate(facet_angs):
-            proj = dx * math.cos(fa) + dy * math.sin(fa)
-            f_rad = rad * rng.uniform(0.88, 1.08)
-            poly_d = np.maximum(poly_d, proj / max(f_rad, 1.0))
+        for s in range(b_steps):
+            frac = s / max(b_steps - 1, 1)
+            # Strong directional terrace drift stacks steps against one cliff wall (never concentric!)
+            scx = bcx + drift_vx * frac
+            scy = bcy + drift_vy * frac
+            rad = b_rad * (1.0 - 0.50 * frac)
+            dx = (xx - scx) / aspect_x + (warp - 0.5) * 32.0
+            dy = (yy - scy) / aspect_y + (periodic_fbm(size, 3, 24, seed=seed + 70 + b_i * 11 + s) - 0.5) * 28.0
 
-        # Blend 72% faceted chiseled planes + 28% radial so corners are crisp rock angles, not spikes
-        radial_d = np.hypot(dx, dy) / max(rad, 1.0)
-        d_norm = 0.72 * poly_d + 0.28 * radial_d
-        smask = d_norm < 1.0
-        if not smask.any():
-            continue
+            poly_d = np.zeros_like(xx)
+            for fa, fm in zip(facet_angs, facet_r_mult):
+                proj = dx * math.cos(fa) + dy * math.sin(fa)
+                poly_d = np.maximum(poly_d, proj / max(rad * fm, 1.0))
 
-        sedt = ndimage.distance_transform_edt(smask).astype(np.float32)
-        # Drop AO onto lower ledge right below this step!
-        ao_band = (d_norm >= 1.0) & (d_norm < 1.12) & mask
-        rgb = np.where(ao_band[..., None], rgb * 0.76, rgb)
+            radial_d = np.hypot(dx, dy) / max(rad, 1.0)
+            d_norm = 0.76 * poly_d + 0.24 * radial_d
+            smask = d_norm < 1.0
+            if not smask.any():
+                continue
 
-        step_h = 0.18 + 0.74 * frac + 0.05 * np.clip(sedt / 14.0, 0.0, 1.0) + 0.04 * fine
-        t_col = np.clip(frac * 0.85 + 0.22 * (fine - 0.4), 0.0, 1.0)[..., None]
-        scol = np.where(
-            t_col < 0.5,
-            c_base + (c_mid - c_base) * (t_col * 2.0),
-            c_mid + (c_cap - c_mid) * ((t_col - 0.5) * 2.0),
-        )
-        if base_grain_rgb is not None:
-            g_crop = base_grain_rgb[:size, :size].astype(np.float32)
-            g_lum = (g_crop.mean(axis=-1, keepdims=True) / max(float(g_crop.mean()), 1.0))
-            scol = np.clip(scol * (0.72 + 0.28 * g_lum), 0.0, 255.0)
+            step_h = 0.16 + (b_max_h - 0.16) * frac + 0.05 * fine
+            take = smask & (step_h >= height - 0.02)
+            if not take.any():
+                continue
 
-        # Pale chiseled lip highlight along NW step edge
-        nw_lip = np.clip(3.2 - sedt, 0.0, 1.0) * smask * np.clip((-(xx - scx) - (yy - scy)) / max(rad, 1.0), 0.0, 1.0)
-        scol += nw_lip[..., None] * 24.0
+            sedt = ndimage.distance_transform_edt(smask).astype(np.float32)
+            ao_band = (d_norm >= 1.0) & (d_norm < 1.13) & mask & (height < step_h)
+            rgb = np.where(ao_band[..., None], rgb * 0.78, rgb)
 
-        # Crisp dark ink contour separating each terrace step from the step below
-        if s > 0:
-            step_ink = np.clip(2.2 - sedt, 0.0, 1.0) * smask * 0.86
-        else:
-            step_ink = np.zeros_like(sedt)
+            # Diagonal facet lighting + strata variation across the stone surface
+            nw_slope = np.clip((-(xx - scx) - (yy - scy)) / max(rad * 1.5, 1.0) * 0.5 + 0.5, 0.0, 1.0)
+            t_col = np.clip(0.52 * (step_h / 0.95) + 0.28 * nw_slope + 0.28 * (fine - 0.38), 0.0, 1.0)[..., None]
+            scol = np.where(
+                t_col < 0.5,
+                c_base + (c_mid - c_base) * (t_col * 2.0),
+                c_mid + (c_cap - c_mid) * ((t_col - 0.5) * 2.0),
+            )
+            if base_grain_rgb is not None:
+                g_crop = base_grain_rgb[:size, :size].astype(np.float32)
+                g_lum = g_crop.mean(axis=-1, keepdims=True) / max(float(g_crop.mean()), 1.0)
+                scol = np.clip(scol * (0.72 + 0.28 * g_lum), 0.0, 255.0)
 
-        rgb = np.where(smask[..., None], scol, rgb)
-        height = np.where(smask, step_h, height)
-        ink = np.where(smask, np.maximum(ink * 0.25, step_ink), ink)
-        mask |= smask
+            nw_lip = np.clip(3.0 - sedt, 0.0, 1.0) * take * nw_slope
+            scol += nw_lip[..., None] * 20.0
 
-    # Fine rock fracture cracks across ledges
+            if s > 0 or b_i > 0:
+                step_ink = np.clip(2.0 - sedt, 0.0, 1.0) * take * mask * 0.80
+            else:
+                step_ink = np.zeros_like(sedt)
+
+            rgb = np.where(take[..., None], scol, rgb)
+            height = np.where(take, step_h, height)
+            ink = np.where(take, np.maximum(ink * 0.30, step_ink), ink)
+            mask |= smask
+
+    # Chiseled diagonal rock fracture cracks across ledges
     crack1 = np.abs(warped_fbm(size, seed=seed + 211, min_freq=3, max_freq=18, warp_px=22.0) - 0.5)
-    crack_ink = np.clip((0.016 - crack1) * 55.0, 0.0, 0.65) * mask
+    crack_ink = np.clip((0.017 - crack1) * 52.0, 0.0, 0.64) * mask
     ink = np.maximum(ink, crack_ink)
 
-    # Biome surface treatments: moss cushions, snow cap, or coastal wet sheen + barnacles
+    # Biome surface treatments: moss cushions, windward snow-draping, or coastal wet sheen
     if style in ("slate_mossy", "forest_mossy"):
-        m_noise = periodic_fbm(size, min_freq=4, max_freq=18, seed=seed + 303)
-        thresh = 0.63 if style == "slate_mossy" else 0.52
-        moss = mask & (height < 0.86) & (m_noise > thresh)
+        m_noise = warped_fbm(size, seed=seed + 303, min_freq=4, max_freq=18, warp_px=12.0)
+        thresh = 0.60 if style == "slate_mossy" else 0.50
+        moss = mask & (height < 0.84) & (m_noise > thresh)
         moss = ndimage.binary_opening(ndimage.binary_closing(moss, iterations=2), iterations=1)
         synth_moss_overlay(rgb, height, ink, moss, seed=seed + 309, palette="woodland")
     elif style == "snow_crag":
-        s_noise = warped_fbm(size, seed=seed + 401, min_freq=4, max_freq=24, warp_px=12.0)
-        nw_bias = np.clip((-(xx - cx) - (yy - cy)) / (size * 0.6) * 0.35 + 0.5, 0.0, 1.0)
-        snow_mask = mask & ((height > 0.72) | ((height > 0.42) & (s_noise * 0.6 + nw_bias * 0.4 > 0.60)))
-        snow_mask = ndimage.binary_closing(snow_mask, iterations=2)
+        # Wind-blown snow drapes irregularly across NW windward faces & ledges (never a center circle!)
+        s_noise = warped_fbm(size, seed=seed + 401, min_freq=3, max_freq=22, warp_px=16.0)
+        nw_wind = np.clip((-(xx - cx) * 0.75 - (yy - cy) * 0.65) / (size * 0.42) * 0.5 + 0.5, 0.0, 1.0)
+        medt_s = ndimage.distance_transform_edt(mask).astype(np.float32)
+        snow_score = 0.52 * s_noise + 0.34 * nw_wind + 0.14 * height
+        snow_mask = mask & (medt_s > 4.0) & (snow_score > 0.55)
+        snow_mask = ndimage.binary_opening(ndimage.binary_closing(snow_mask, iterations=2), iterations=1)
         sedt = ndimage.distance_transform_edt(snow_mask).astype(np.float32)
-        s_blend = np.clip(sedt / 2.5, 0.0, 1.0)[..., None]
-        snow_col = np.array([228.0, 236.0, 246.0], dtype=np.float32) + (fine[..., None] - 0.5) * 18.0
+        s_blend = np.clip(sedt / 3.2, 0.0, 1.0)[..., None]
+        snow_col = np.array([224.0, 234.0, 246.0], dtype=np.float32) + (fine[..., None] - 0.5) * 22.0
         rgb = rgb * (1.0 - s_blend) + snow_col * s_blend
-        height += s_blend[..., 0] * 0.08
-        ink = np.maximum(ink, np.clip(1.6 - np.abs(sedt - 1.0), 0.0, 1.0) * snow_mask * 0.55)
+        height += s_blend[..., 0] * 0.07
+        ink = np.maximum(ink, np.clip(1.5 - np.abs(sedt - 1.0), 0.0, 1.0) * snow_mask * 0.42)
     elif style == "coastal_wet":
-        # Dark wet water-line rim + sea-moss + pale barnacles
         medt = ndimage.distance_transform_edt(mask).astype(np.float32)
-        wet = np.clip(1.0 - medt / 28.0, 0.0, 1.0)[..., None]
-        rgb *= 1.0 - 0.32 * wet
-        m_noise = periodic_fbm(size, min_freq=5, max_freq=22, seed=seed + 455)
-        sea_moss = mask & (medt < 36.0) & (medt > 6.0) & (m_noise > 0.60)
+        wet = np.clip(1.0 - medt / 26.0, 0.0, 1.0)[..., None]
+        rgb *= 1.0 - 0.28 * wet
+        m_noise = warped_fbm(size, seed=seed + 455, min_freq=4, max_freq=20, warp_px=11.0)
+        sea_moss = mask & (medt < 38.0) & (medt > 5.0) & (m_noise > 0.58)
         synth_moss_overlay(rgb, height, ink, sea_moss, seed=seed + 460, palette="coastal")
 
-    out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.46, outer_ink_px=2.3, seed=seed)
+    out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.46, outer_ink_px=2.2, seed=seed)
     return trim_and_fit_rgba(out, max_dim=size, pad_frac=0.04)
 
 
 def synth_mossy_fallen_log(seed: int, hollow: bool = False) -> np.ndarray:
-    """Synthesize splintered-end fallen woodland log with organic bark fissures and lush moss blanket."""
-    w, h = 512, 256
+    """Synthesize chunky splintered-end fallen woodland log with deep bark furrows, root spurs & lush 3D moss."""
+    w, h = 544, 304
     rng = np.random.default_rng(seed)
     yy, xx = np.meshgrid(np.arange(h, dtype=np.float32), np.arange(w, dtype=np.float32), indexing="ij")
 
@@ -774,14 +821,16 @@ def synth_mossy_fallen_log(seed: int, hollow: bool = False) -> np.ndarray:
     rgb = np.zeros((h, w, 3), dtype=np.float32)
     ink = np.zeros((h, w), dtype=np.float32)
 
-    noise = warped_fbm(w, seed=seed + 13, min_freq=4, max_freq=56, warp_px=12.0)[:h, :w]
-    wood_fiber = periodic_fbm(w, min_freq=8, max_freq=110, beta=1.45, anisotropy=(5.5, 0.65), angle_rad=-0.10, seed=seed + 29)[:h, :w]
+    noise = warped_fbm(w, seed=seed + 13, min_freq=4, max_freq=56, warp_px=14.0)[:h, :w]
+    wood_fiber = periodic_fbm(w, min_freq=8, max_freq=112, beta=1.42, anisotropy=(5.8, 0.65), angle_rad=-0.08, seed=seed + 29)[:h, :w]
+    bark_plate = warped_fbm(w, seed=seed + 41, min_freq=6, max_freq=44, warp_px=9.0)[:h, :w]
 
-    # Naturally curved, slightly angled woodland trunk spine
-    ts = np.linspace(0.0, 1.0, 180)
-    sx = 34.0 + ts * (w - 68.0)
-    sy = h * 0.56 - 22.0 * (ts - 0.5) + 13.0 * np.sin(ts * math.pi * 1.15)
-    sr = (38.0 - 8.5 * ts) * (1.0 + 0.08 * np.sin(ts * 7.0 + 0.5))
+    # Naturally curved, chunky ancient woodland trunk spine with basal root-flare on the left
+    ts = np.linspace(0.0, 1.0, 200)
+    sx = 44.0 + ts * (w - 88.0)
+    sy = h * 0.53 - 18.0 * (ts - 0.5) + 14.0 * np.sin(ts * math.pi * 1.15)
+    root_flare = 1.0 + 0.28 * np.power(np.clip((0.22 - ts) / 0.22, 0.0, 1.0), 1.6)
+    sr = (62.0 - 13.0 * ts) * root_flare * (1.0 + 0.07 * np.sin(ts * 6.5 + 0.5))
 
     dx = xx[..., None] - sx[None, None, ::2]
     dy = yy[..., None] - sy[None, None, ::2]
@@ -793,76 +842,106 @@ def synth_mossy_fallen_log(seed: int, hollow: bool = False) -> np.ndarray:
     best_r = rr[0, 0, idx]
     cross = best_y / np.maximum(best_r, 1.0)
 
-    # Asymmetric shattered wood splinters at ends (3-4 coarse uneven wedges, NOT comb teeth!)
+    # Bold jagged shattered wood wedges at ends (coarse asymmetric splinters like reference battlemap!)
     spl_l = (
-        0.055
-        + 0.055 * np.clip(np.sin(cross * 3.4 + 0.6), -0.6, 1.0)
-        + 0.035 * np.sin(cross * 7.1 - 1.1)
-        + 0.045 * (noise - 0.5)
+        0.065
+        + 0.065 * np.clip(np.sin(cross * 3.1 + 0.5), -0.65, 1.0)
+        + 0.042 * np.sin(cross * 6.4 - 0.9)
+        + 0.040 * (noise - 0.5)
     )
     spl_r = (
-        0.945
-        - 0.060 * np.clip(np.cos(cross * 3.1 - 0.4), -0.6, 1.0)
-        - 0.035 * np.cos(cross * 6.7 + 0.9)
-        - 0.045 * (noise - 0.5)
+        0.935
+        - 0.068 * np.clip(np.cos(cross * 2.9 - 0.4), -0.65, 1.0)
+        - 0.040 * np.cos(cross * 6.1 + 0.8)
+        - 0.040 * (noise - 0.5)
     )
     in_trunk = (np.abs(cross) < 1.0 + (noise - 0.5) * 0.16) & (best_t > spl_l) & (best_t < spl_r)
 
-    # 3 organic broken branch stubs
-    for b_t, b_sign, b_ang, b_len in [(0.26, -1.0, -0.95, 52.0), (0.68, 1.0, 0.68, 48.0), (0.82, -1.0, -0.58, 34.0)]:
+    # Chunky broken limbs & basal root spurs so silhouette reads like an uprooted ancient oak log
+    stubs = [
+        (0.11, -1.0, -2.35, 64.0, 22.0),
+        (0.13, 1.0, 2.25, 58.0, 20.0),
+        (0.34, -1.0, -0.92, 68.0, 19.5),
+        (0.67, 1.0, 0.72, 62.0, 18.0),
+        (0.83, -1.0, -0.55, 46.0, 14.5),
+    ]
+    stub_mask = np.zeros((h, w), dtype=bool)
+    stub_h = np.zeros((h, w), dtype=np.float32)
+    for b_t, b_sign, b_ang, b_len, b_w0 in stubs:
         bx0 = float(np.interp(b_t, ts, sx))
-        by0 = float(np.interp(b_t, ts, sy)) + b_sign * 16.0
-        bts = np.linspace(0.0, 1.0, 30)
-        bsx = bx0 + np.cos(b_ang) * bts * b_len
-        bsy = by0 + np.sin(b_ang + 0.18 * bts) * bts * b_len
-        bsw = 13.5 * np.power(1.0 - bts * 0.72, 1.15)
+        by0 = float(np.interp(b_t, ts, sy)) + b_sign * float(np.interp(b_t, ts, sr)) * 0.48
+        bts = np.linspace(0.0, 1.0, 36)
+        curve_b = rng.uniform(-0.22, 0.22)
+        bsx = bx0 + np.cos(b_ang + curve_b * bts) * bts * b_len
+        bsy = by0 + np.sin(b_ang + curve_b * bts) * bts * b_len
+        bsw = b_w0 * np.power(1.0 - bts * 0.76, 1.12) + 2.2
         bdist = np.hypot(xx[..., None] - bsx[None, None, :], yy[..., None] - bsy[None, None, :])
-        brel = (bdist / bsw[None, None, :]).min(axis=-1) + (noise - 0.5) * 0.14
-        in_trunk |= brel < 1.0
+        brel = (bdist / bsw[None, None, :]).min(axis=-1) + (noise - 0.5) * 0.15
+        inside_b = brel < 1.0
+        stub_mask |= inside_b
+        bh = np.sqrt(np.clip(1.0 - brel * brel, 0.0, 1.0)) * 0.62 + 0.08 * wood_fiber
+        stub_h = np.maximum(stub_h, np.where(inside_b, bh, 0.0))
 
-    mask |= in_trunk
+    full_wood = in_trunk | stub_mask
+    mask |= full_wood
     cyl = np.sqrt(np.clip(1.0 - cross * cross, 0.0, 1.0))
-    height = np.where(in_trunk, 0.34 + 0.54 * cyl + 0.08 * wood_fiber, 0.0)
+    trunk_h = np.where(in_trunk, 0.34 + 0.58 * cyl + 0.09 * wood_fiber, 0.0)
+    height = np.maximum(trunk_h, stub_h)
 
+    # Exposed golden-ochre splintered heartwood at broken ends + peeled bark patches
     heartwood = in_trunk & (
-        (best_t < spl_l + 0.065 * (1.0 - 0.35 * np.abs(cross)) + 0.03 * (wood_fiber - 0.5))
-        | (best_t > spl_r - 0.065 * (1.0 - 0.35 * np.abs(cross)) + 0.03 * (wood_fiber - 0.5))
+        (best_t < spl_l + 0.082 * (1.0 - 0.30 * np.abs(cross)) + 0.038 * (wood_fiber - 0.5))
+        | (best_t > spl_r - 0.082 * (1.0 - 0.30 * np.abs(cross)) + 0.038 * (wood_fiber - 0.5))
     )
-    bark_furrow = 0.55 * wood_fiber + 0.45 * (0.5 + 0.5 * np.cos(cross * 11.0 + noise * 5.5))
+    # Deep craggy longitudinal bark ridges & crevices
+    bark_furrow = (
+        0.48 * wood_fiber
+        + 0.34 * (0.5 + 0.5 * np.cos(cross * 13.5 + noise * 5.2))
+        + 0.18 * bark_plate
+    )
 
-    c_bark_d = np.array([52.0, 38.0, 26.0], dtype=np.float32)
-    c_bark_l = np.array([106.0, 80.0, 54.0], dtype=np.float32)
-    c_heart = np.array([156.0, 124.0, 82.0], dtype=np.float32)
+    c_bark_d = np.array([42.0, 29.0, 19.0], dtype=np.float32)
+    c_bark_m = np.array([88.0, 64.0, 42.0], dtype=np.float32)
+    c_bark_l = np.array([130.0, 98.0, 64.0], dtype=np.float32)
+    c_heart_d = np.array([112.0, 82.0, 48.0], dtype=np.float32)
+    c_heart_l = np.array([178.0, 142.0, 92.0], dtype=np.float32)
 
-    bark_col = c_bark_d + (c_bark_l - c_bark_d) * np.clip(bark_furrow, 0.0, 1.0)[..., None]
-    wood_col = c_heart * (0.78 + 0.36 * wood_fiber[..., None])
+    bf = np.clip(bark_furrow, 0.0, 1.0)[..., None]
+    bark_col = np.where(bf < 0.5, c_bark_d + (c_bark_m - c_bark_d) * (bf * 2.0), c_bark_m + (c_bark_l - c_bark_m) * ((bf - 0.5) * 2.0))
+    hw_t = np.clip(0.65 * wood_fiber + 0.35 * cyl, 0.0, 1.0)[..., None]
+    wood_col = c_heart_d + (c_heart_l - c_heart_d) * hw_t
     rgb = np.where(heartwood[..., None], wood_col, bark_col)
 
-    ink_furrow = np.clip((0.22 - bark_furrow) * 3.8, 0.0, 0.62) * in_trunk * (~heartwood)
-    ink = np.maximum(ink, ink_furrow)
+    # Crisp walnut ink lines along bark fissures and heartwood/bark boundary
+    ink_furrow = np.clip((0.26 - bark_furrow) * 3.6, 0.0, 0.72) * full_wood * (~heartwood)
+    hw_edt = ndimage.distance_transform_edt(~heartwood).astype(np.float32)
+    hw_rim = np.clip(1.8 - hw_edt, 0.0, 1.0) * in_trunk * 0.68
+    ink = np.maximum(ink, np.maximum(ink_furrow, hw_rim))
 
-    # Organic tapered rotted split cavity for hollow log (warm dark rotted wood interior, not flat black box!)
+    # Organic tapered rotted split cavity for hollow log
     cav = np.zeros_like(in_trunk)
     if hollow:
-        t_mid = (best_t - 0.50) / 0.21
-        cav_half_w = 0.44 * np.clip(1.0 - t_mid * t_mid, 0.0, 1.0) + 0.12 * (noise - 0.5)
-        cav = in_trunk & (cav_half_w > 0.06) & (np.abs(cross - 0.04) < cav_half_w)
+        t_mid = (best_t - 0.50) / 0.24
+        cav_half_w = 0.48 * np.clip(1.0 - t_mid * t_mid, 0.0, 1.0) + 0.13 * (noise - 0.5)
+        cav = in_trunk & (cav_half_w > 0.06) & (np.abs(cross - 0.03) < cav_half_w)
         if cav.any():
             cedt = ndimage.distance_transform_edt(cav).astype(np.float32)
-            depth_shade = np.clip(1.0 - cedt / 12.0, 0.28, 1.0)[..., None]
-            rot_col = np.array([62.0, 42.0, 26.0], dtype=np.float32) * depth_shade * (0.75 + 0.45 * wood_fiber[..., None])
+            depth_shade = np.clip(1.0 - cedt / 16.0, 0.22, 1.0)[..., None]
+            rot_col = np.array([56.0, 36.0, 22.0], dtype=np.float32) * depth_shade * (0.72 + 0.48 * wood_fiber[..., None])
             rgb = np.where(cav[..., None], rot_col, rgb)
-            height = np.where(cav, 0.16 + 0.06 * wood_fiber, height)
-            ink = np.maximum(ink, np.clip(2.2 - cedt, 0.0, 1.0) * cav * 0.88)
+            height = np.where(cav, 0.14 + 0.06 * wood_fiber, height)
+            ink = np.maximum(ink, np.clip(2.4 - cedt, 0.0, 1.0) * cav * 0.90)
 
-    # Velvety bumpy woodland moss patches draped naturally along the log!
-    moss_n = warped_fbm(w, seed=seed + 99, min_freq=3, max_freq=18, warp_px=14.0)[:h, :w]
-    moss = in_trunk & (~heartwood) & (~cav) & (cross < 0.52) & (cross > -0.88) & (moss_n > 0.43)
-    moss = ndimage.binary_opening(ndimage.binary_closing(moss, iterations=2), iterations=1)
+    # Plush cushiony 3D woodland moss blankets draped naturally over trunk & overhanging slightly!
+    moss_n = warped_fbm(w, seed=seed + 99, min_freq=3, max_freq=16, warp_px=15.0)[:h, :w]
+    trunk_dil = ndimage.binary_dilation(in_trunk, iterations=4)
+    moss = trunk_dil & (~heartwood) & (~cav) & (cross < 0.56) & (cross > -0.95) & (moss_n > 0.41)
+    moss = ndimage.binary_opening(ndimage.binary_closing(moss, iterations=3), iterations=1)
+    mask |= moss
     synth_moss_overlay(rgb, height, ink, moss, seed=seed + 105, palette="woodland")
 
-    out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.48, outer_ink_px=2.1, seed=seed)
-    return trim_and_fit_rgba(out, max_dim=480, pad_frac=0.05)
+    out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.54, outer_ink_px=2.3, seed=seed)
+    return trim_and_fit_rgba(out, max_dim=480, pad_frac=0.04)
 
 
 def synth_fern_or_bracken(seed: int, multi_cluster: bool = False, size: int = 384) -> np.ndarray:
@@ -1071,13 +1150,13 @@ def synth_prickly_pear(seed: int, size: int = 320) -> np.ndarray:
         c_base = np.array([96.0, 102.0, 62.0] if p_idx == 0 else [76.0, 114.0, 60.0], dtype=np.float32)
         pcol = c_base + (warp[..., None] - 0.5) * 30.0
 
-        # Irregular scattered spine areoles (NOT a regular grid!)
+        # Irregular subtle warm-tan spine areoles
         for _ in range(9):
             ax = px + rng.uniform(-0.65, 0.65) * rx
             ay = py + rng.uniform(-0.65, 0.65) * ry
             ad = np.hypot(xx - ax, yy - ay)
-            sp = (ad < 2.1) & pmask & (pedt > 3.5)
-            pcol = np.where(sp[..., None], np.array([196.0, 180.0, 128.0], dtype=np.float32), pcol)
+            sp = (ad < 1.55) & pmask & (pedt > 3.8)
+            pcol = np.where(sp[..., None], pcol * 0.42 + np.array([174.0, 158.0, 112.0], dtype=np.float32) * 0.58, pcol)
 
         pink = np.clip(1.95 - pedt, 0.0, 1.0) * pmask * 0.84
         rgb = np.where(pmask[..., None], pcol, rgb)
@@ -1113,81 +1192,143 @@ def synth_swamp_cattails(seed: int, size: int = 320) -> np.ndarray:
     mask = np.zeros((size, size), dtype=bool)
     rgb = np.zeros((size, size, 3), dtype=np.float32)
     ink = np.zeros((size, size), dtype=np.float32)
+    fine = periodic_fbm(size, min_freq=8, max_freq=64, seed=seed + 17)
 
-    for bi in range(26):
-        ang = bi * (2 * math.pi / 26.0) + rng.uniform(-0.14, 0.14)
-        blen = rng.uniform(size * 0.28, size * 0.44)
-        curve = rng.uniform(-0.24, 0.24)
+    # Muddy basal tussock crown
+    base_d = np.hypot(xx - cx, yy - cy) + (fine - 0.5) * 10.0
+    b_tussock = base_d < 22.0
+    rgb = np.where(b_tussock[..., None], np.array([46.0, 62.0, 28.0], dtype=np.float32), rgb)
+    height = np.where(b_tussock, 0.28, height)
+    mask |= b_tussock
+
+    for bi in range(38):
+        ang = bi * (2 * math.pi / 38.0) + rng.uniform(-0.16, 0.16)
+        blen = rng.uniform(size * 0.24, size * 0.45)
+        curve = rng.uniform(-0.34, 0.34)
         ca, sa = math.cos(ang), math.sin(ang)
         ux = (xx - cx) * ca + (yy - cy) * sa
-        uy = -(xx - cx) * sa + (yy - cy) * ca - curve * blen * ((ux / blen) ** 2)
+        uy = -(xx - cx) * sa + (yy - cy) * ca - curve * blen * ((np.clip(ux / blen, 0.0, 1.2)) ** 1.8)
         t = ux / blen
-        bw = 5.4 * (1.0 - np.clip(t, 0.0, 1.0) * 0.88)
-        bmask = (t > 0.0) & (t < 1.0) & (np.abs(uy) < bw)
+        bw = rng.uniform(5.8, 8.2) * np.sin(np.clip(t * 0.88 + 0.12, 0.0, 1.0) * math.pi)
+        bmask = (t > -0.04) & (t < 1.0) & (np.abs(uy) < bw)
         if not bmask.any():
             continue
-        bcol = np.array([62.0, 90.0, 38.0], dtype=np.float32) + np.clip(t, 0.0, 1.0)[..., None] * np.array([46.0, 42.0, 16.0])
+        hue_j = rng.uniform(-12.0, 14.0)
+        bcol = (
+            np.array([44.0 + hue_j * 0.5, 72.0 + hue_j * 0.4, 28.0], dtype=np.float32)
+            + np.clip(t, 0.0, 1.0)[..., None] * np.array([58.0, 50.0, 18.0])
+        )
         bedt = ndimage.distance_transform_edt(bmask).astype(np.float32)
         rgb = np.where(bmask[..., None], bcol, rgb)
-        height = np.where(bmask, 0.35 + 0.25 * np.clip(t, 0.0, 1.0), height)
-        ink = np.where(bmask, np.clip(1.3 - bedt, 0.0, 1.0) * 0.72, ink)
+        height = np.where(bmask, 0.32 + 0.28 * np.clip(t, 0.0, 1.0), height)
+        ink = np.where(bmask, np.clip(1.4 - bedt, 0.0, 1.0) * 0.76, ink)
         mask |= bmask
 
-    # 5 dark-brown cylindrical cattail spikes
+    # 5 dark-brown cylindrical cattail spikes with green stalks reaching the center
     for si in range(5):
-        ang = si * (2 * math.pi / 5.0) + rng.uniform(-0.3, 0.3)
-        r0 = rng.uniform(22.0, 52.0)
-        sx0, sy0 = cx + math.cos(ang) * r0, cy + math.sin(ang) * r0
+        ang = si * (2 * math.pi / 5.0) + rng.uniform(-0.28, 0.28)
+        r0 = rng.uniform(30.0, 62.0)
         ca, sa = math.cos(ang), math.sin(ang)
+        ux_s = (xx - cx) * ca + (yy - cy) * sa
+        uy_s = -(xx - cx) * sa + (yy - cy) * ca
+        stalk = (ux_s > 4.0) & (ux_s < r0 + 22.0) & (np.abs(uy_s) < 2.3)
+        rgb = np.where(stalk[..., None], np.array([86.0, 108.0, 44.0], dtype=np.float32), rgb)
+        height = np.where(stalk, 0.68, height)
+        mask |= stalk
+
+        sx0, sy0 = cx + ca * r0, cy + sa * r0
         ux = (xx - sx0) * ca + (yy - sy0) * sa
         uy = -(xx - sx0) * sa + (yy - sy0) * ca
-        smask = (np.abs(ux) < 16.0) & (np.abs(uy) < 6.8) & (((ux / 16.0) ** 2 + (uy / 6.8) ** 2) < 1.15)
+        smask = (np.abs(ux) < 18.0) & (np.abs(uy) < 7.8) & (((ux / 18.0) ** 2 + (uy / 7.8) ** 2) < 1.12)
         sedt = ndimage.distance_transform_edt(smask).astype(np.float32)
-        scol = np.array([82.0, 50.0, 28.0], dtype=np.float32) + np.clip(sedt / 5.0, 0.0, 1.0)[..., None] * 28.0
+        scol = np.array([72.0, 42.0, 24.0], dtype=np.float32) + np.clip(sedt / 5.5, 0.0, 1.0)[..., None] * 34.0
         rgb = np.where(smask[..., None], scol, rgb)
-        height = np.where(smask, 0.85, height)
-        ink = np.where(smask, np.clip(1.8 - sedt, 0.0, 1.0) * 0.88, ink)
+        height = np.where(smask, 0.88, height)
+        ink = np.where(smask, np.clip(1.9 - sedt, 0.0, 1.0) * 0.88, ink)
         mask |= smask
 
-    out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.34, outer_ink_px=1.6, seed=seed)
+    out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.38, outer_ink_px=1.7, seed=seed)
     return trim_and_fit_rgba(out, max_dim=size, pad_frac=0.05)
 
 
 def synth_coastal_driftwood(seed: int) -> np.ndarray:
-    """Synthesize sun-bleached silver-tan weathered coastal driftwood branch with longitudinal wood grain."""
-    w, h = 384, 224
+    """Synthesize chunky sun-bleached weathered coastal driftwood log with root forks & split wood grain."""
+    w, h = 480, 272
     yy, xx = np.meshgrid(np.arange(h, dtype=np.float32), np.arange(w, dtype=np.float32), indexing="ij")
     height = np.zeros((h, w), dtype=np.float32)
     mask = np.zeros((h, w), dtype=bool)
-    warp = warped_fbm(w, seed=seed + 7, min_freq=4, max_freq=48, warp_px=10.0)[:h, :w]
-    wood_fiber = periodic_fbm(w, min_freq=8, max_freq=96, beta=1.45, anisotropy=(6.0, 0.6), angle_rad=0.08, seed=seed + 19)[:h, :w]
+    ink = np.zeros((h, w), dtype=np.float32)
+    warp = warped_fbm(w, seed=seed + 7, min_freq=4, max_freq=48, warp_px=12.0)[:h, :w]
+    wood_fiber = periodic_fbm(w, min_freq=8, max_freq=104, beta=1.42, anisotropy=(6.2, 0.62), angle_rad=0.06, seed=seed + 19)[:h, :w]
 
-    ts = np.linspace(0.0, 1.0, 120)
-    branches = [
-        (36 + ts * 308, h * 0.56 + 18 * np.sin(ts * math.pi * 1.25), 18.5 * np.power(1.0 - 0.62 * ts, 0.9) + 2.5),
-        (168 + ts * 124, h * 0.53 - ts * 58.0 + 6 * np.sin(ts * 4.0), 11.5 * np.power(1.0 - 0.80 * ts, 1.1) + 1.8),
-        (108 + ts * 88, h * 0.59 + ts * 46.0, 9.5 * np.power(1.0 - 0.82 * ts, 1.1) + 1.6),
+    # Chunky main bleached timber trunk with splintered ends + forked root/branch limbs
+    ts = np.linspace(0.0, 1.0, 160)
+    sx = 48.0 + ts * (w - 96.0)
+    sy = h * 0.54 + 18.0 * np.sin(ts * math.pi * 1.2) - 10.0 * (ts - 0.5)
+    sr = (44.0 - 11.0 * ts) * (1.0 + 0.22 * np.power(np.clip((0.20 - ts) / 0.20, 0.0, 1.0), 1.5))
+
+    dx = xx[..., None] - sx[None, None, ::2]
+    dy = yy[..., None] - sy[None, None, ::2]
+    rr = sr[None, None, ::2]
+    dist = np.hypot(dx, dy)
+    idx = np.argmin(dist / rr, axis=-1)
+    best_t = ts[::2][idx]
+    best_y = dy[np.arange(h)[:, None], np.arange(w)[None, :], idx]
+    best_r = rr[0, 0, idx]
+    cross = best_y / np.maximum(best_r, 1.0)
+
+    spl_l = 0.055 + 0.055 * np.clip(np.sin(cross * 3.3 + 0.4), -0.6, 1.0) + 0.035 * (warp - 0.5)
+    spl_r = 0.945 - 0.060 * np.clip(np.cos(cross * 3.0 - 0.5), -0.6, 1.0) - 0.035 * (warp - 0.5)
+    in_trunk = (np.abs(cross) < 1.0 + (warp - 0.5) * 0.18) & (best_t > spl_l) & (best_t < spl_r)
+    cyl = np.sqrt(np.clip(1.0 - cross * cross, 0.0, 1.0))
+    height = np.where(in_trunk, 0.32 + 0.56 * cyl + 0.09 * wood_fiber, 0.0)
+    mask |= in_trunk
+
+    limbs = [
+        (0.14, -1.0, -2.42, 58.0, 21.0),
+        (0.16, 1.0, 2.28, 50.0, 18.0),
+        (0.56, -1.0, -0.68, 96.0, 22.0),
+        (0.74, 1.0, 0.62, 66.0, 16.5),
     ]
-    for px, py, pw in branches:
-        dist = np.hypot(xx[..., None] - px[None, None, ::2], yy[..., None] - py[None, None, ::2])
-        rel = dist / pw[None, None, ::2]
-        min_rel = rel.min(axis=-1) + (warp - 0.5) * 0.20
+    for b_t, b_sign, b_ang, b_len, b_w0 in limbs:
+        bx0 = float(np.interp(b_t, ts, sx))
+        by0 = float(np.interp(b_t, ts, sy)) + b_sign * float(np.interp(b_t, ts, sr)) * 0.42
+        bts = np.linspace(0.0, 1.0, 40)
+        bsx = bx0 + np.cos(b_ang + 0.18 * np.sin(bts * 3.0)) * (bts * b_len)
+        bsy = by0 + np.sin(b_ang + 0.18 * np.sin(bts * 3.0)) * (bts * b_len)
+        bsw = b_w0 * np.power(1.0 - bts * 0.78, 1.08) + 2.2
+        bdist = np.hypot(xx[..., None] - bsx[None, None, :], yy[..., None] - bsy[None, None, :])
+        min_rel = (bdist / bsw[None, None, :]).min(axis=-1) + (warp - 0.5) * 0.16
         inside = min_rel < 1.0
-        ch = np.sqrt(np.clip(1.0 - min_rel * min_rel, 0.0, 1.0)) * 0.72 + 0.08 * wood_fiber
+        ch = np.sqrt(np.clip(1.0 - min_rel * min_rel, 0.0, 1.0)) * 0.68 + 0.08 * wood_fiber
+        overlap = inside & mask & (min_rel > 0.72) & (ch > height - 0.06)
+        ink = np.where(overlap, np.maximum(ink, 0.65), ink)
         height = np.maximum(height, np.where(inside, ch, 0.0))
         mask |= inside
 
-    c_d = np.array([112.0, 102.0, 86.0], dtype=np.float32)
-    c_l = np.array([186.0, 174.0, 152.0], dtype=np.float32)
-    rgb = c_d + (c_l - c_d) * np.clip(0.65 * wood_fiber + 0.35 * warp, 0.0, 1.0)[..., None]
+    # Sun-bleached silver-ash & warm sand-driftwood color with deep weathered grain splits
+    grain_ridge = 0.58 * wood_fiber + 0.42 * (0.5 + 0.5 * np.cos(cross * 12.0 + warp * 4.8))
+    c_d = np.array([86.0, 76.0, 62.0], dtype=np.float32)
+    c_m = np.array([144.0, 132.0, 112.0], dtype=np.float32)
+    c_l = np.array([198.0, 186.0, 164.0], dtype=np.float32)
+    gt = np.clip(0.65 * grain_ridge + 0.35 * height, 0.0, 1.0)[..., None]
+    rgb = np.where(gt < 0.5, c_d + (c_m - c_d) * (gt * 2.0), c_m + (c_l - c_m) * ((gt - 0.5) * 2.0))
+
     medt = ndimage.distance_transform_edt(mask).astype(np.float32)
-    ink = np.clip((0.19 - wood_fiber) * 3.8, 0.0, 0.48) * mask * (medt > 2.5)
-    out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.48, outer_ink_px=2.0, seed=seed)
-    return trim_and_fit_rgba(out, max_dim=360, pad_frac=0.05)
+    split_crack = np.clip((0.23 - grain_ridge) * 3.8, 0.0, 0.68) * mask * (medt > 2.5)
+    ink = np.maximum(ink, split_crack)
+
+    # Subtle coastal sea-moss tucked in limb hollow
+    sea_moss = mask & (medt > 4.0) & (warp > 0.68) & (cross < 0.35)
+    sea_moss = ndimage.binary_opening(ndimage.binary_closing(sea_moss, iterations=2), iterations=1)
+    synth_moss_overlay(rgb, height, ink, sea_moss, seed=seed + 33, palette="coastal")
+
+    out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.52, outer_ink_px=2.2, seed=seed)
+    return trim_and_fit_rgba(out, max_dim=420, pad_frac=0.04)
 
 
 def synth_tundra_heather(seed: int, size: int = 300) -> np.ndarray:
-    """Synthesize low wind-swept subarctic heather and russet dwarf-birch scrub cushion."""
+    """Synthesize crisp textured subarctic heather, russet dwarf-birch scrub & woody stems."""
     rng = np.random.default_rng(seed)
     yy, xx = np.meshgrid(np.arange(size, dtype=np.float32), np.arange(size, dtype=np.float32), indexing="ij")
     cx, cy = size * 0.5, size * 0.5
@@ -1195,28 +1336,59 @@ def synth_tundra_heather(seed: int, size: int = 300) -> np.ndarray:
     mask = np.zeros((size, size), dtype=bool)
     rgb = np.zeros((size, size, 3), dtype=np.float32)
     ink = np.zeros((size, size), dtype=np.float32)
-    warp = warped_fbm(size, seed=seed + 61, min_freq=6, max_freq=60, warp_px=10.0)
+    warp = warped_fbm(size, seed=seed + 61, min_freq=6, max_freq=64, warp_px=10.0)
+    tuft = periodic_fbm(size, min_freq=14, max_freq=112, beta=1.40, seed=seed + 79)
+
+    # Gnarled low creeping dwarf-birch woody twigs peeking out around cushion base
+    for bi in range(7):
+        ang = bi * (2.0 * math.pi / 7.0) + rng.uniform(-0.3, 0.3)
+        ts = np.linspace(0.0, 1.0, 36)
+        blen = rng.uniform(58.0, 86.0)
+        bx = cx + np.cos(ang + 0.3 * np.sin(ts * 3.2)) * (ts * blen)
+        by = cy + np.sin(ang + 0.3 * np.sin(ts * 3.2)) * (ts * blen)
+        bw = 6.5 * (1.0 - ts * 0.78) + 1.2
+        bdist = np.hypot(xx[..., None] - bx[None, None, ::2], yy[..., None] - by[None, None, ::2])
+        bm = (bdist / bw[None, None, ::2]).min(axis=-1) < 1.0
+        bedt = ndimage.distance_transform_edt(bm).astype(np.float32)
+        rgb = np.where(bm[..., None], np.array([72.0, 52.0, 38.0], dtype=np.float32) * (0.85 + 0.3 * tuft[..., None]), rgb)
+        height = np.where(bm, 0.24, height)
+        ink = np.where(bm, np.clip(1.4 - bedt, 0.0, 1.0) * 0.78, ink)
+        mask |= bm
 
     clumps = [
-        (cx - 26, cy - 10, 56.0, np.array([92.0, 84.0, 44.0]), np.array([132.0, 114.0, 58.0])),
-        (cx + 28, cy + 12, 50.0, np.array([104.0, 66.0, 54.0]), np.array([146.0, 96.0, 74.0])),
-        (cx - 4, cy + 24, 44.0, np.array([76.0, 88.0, 52.0]), np.array([118.0, 126.0, 72.0])),
+        (cx - 26, cy - 12, 54.0, np.array([56.0, 54.0, 26.0]), np.array([104.0, 96.0, 44.0]), np.array([144.0, 126.0, 60.0])),
+        (cx + 26, cy + 10, 48.0, np.array([68.0, 38.0, 30.0]), np.array([116.0, 68.0, 50.0]), np.array([158.0, 102.0, 74.0])),
+        (cx - 6, cy + 24, 44.0, np.array([44.0, 58.0, 30.0]), np.array([86.0, 102.0, 48.0]), np.array([126.0, 136.0, 70.0])),
+        (cx + 12, cy - 22, 34.0, np.array([64.0, 44.0, 34.0]), np.array([112.0, 76.0, 56.0]), np.array([152.0, 110.0, 82.0])),
     ]
-    for bx, by, br, cd, cl in clumps:
+    for bx, by, br, cd, cm_col, cl in clumps:
         dx, dy = xx - bx, yy - by
         d = np.hypot(dx, dy)
         ang = np.arctan2(dy, dx)
-        eff = br * (0.86 + 0.14 * np.cos(ang * 9.0) + 0.22 * (warp - 0.5))
+        eff = br * (0.84 + 0.12 * np.cos(ang * 8.0 + bx) + 0.07 * np.cos(ang * 15.0) + 0.22 * (warp - 0.5))
         cm = d < eff
+        sh = (np.hypot(dx - 4.5, dy - 5.5) < eff * 1.04) & mask & (~cm)
+        rgb = np.where(sh[..., None], rgb * 0.74, rgb)
+
         cedt = ndimage.distance_transform_edt(cm).astype(np.float32)
-        ch = 0.35 + 0.35 * np.clip(cedt / 24.0, 0.0, 1.0) + 0.12 * warp
-        ccol = cd.astype(np.float32) + (cl.astype(np.float32) - cd.astype(np.float32)) * warp[..., None]
+        dome = np.sqrt(np.clip(1.0 - (d / np.maximum(eff, 1.0)) ** 2, 0.0, 1.0))
+        ch = 0.34 + 0.36 * dome + 0.14 * tuft
+        tone = np.clip(0.45 * dome + 0.35 * tuft + 0.25 * (warp - 0.3), 0.0, 1.0)[..., None]
+        ccol = np.where(
+            tone < 0.5,
+            cd.astype(np.float32) + (cm_col.astype(np.float32) - cd.astype(np.float32)) * (tone * 2.0),
+            cm_col.astype(np.float32) + (cl.astype(np.float32) - cm_col.astype(np.float32)) * ((tone - 0.5) * 2.0),
+        )
+        # Crisp micro-leaf stipple crevices inside heather cushion
+        crev = np.clip((0.28 - tuft) * 2.8, 0.0, 0.48)[..., None]
+        ccol *= 1.0 - crev
+        c_ink = np.maximum(np.clip(1.9 - cedt, 0.0, 1.0) * cm * 0.82, np.clip((0.18 - tuft) * 3.2, 0.0, 0.42) * cm)
         rgb = np.where(cm[..., None], ccol, rgb)
         height = np.where(cm, ch, height)
-        ink = np.where(cm, np.clip(1.8 - cedt, 0.0, 1.0) * 0.78, ink)
+        ink = np.where(cm, c_ink, ink)
         mask |= cm
 
-    out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.38, outer_ink_px=1.9, seed=seed)
+    out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.44, outer_ink_px=2.0, seed=seed)
     return trim_and_fit_rgba(out, max_dim=size, pad_frac=0.05)
 
 
@@ -1338,16 +1510,16 @@ def synth_mushroom_cluster(seed: int, red_caps: bool = True, size: int = 240) ->
         cedt = ndimage.distance_transform_edt(cm).astype(np.float32)
         dome = np.sqrt(np.clip(1.0 - (d / cr) ** 2, 0.0, 1.0))
         if red_caps:
-            ccol = np.array([138.0, 36.0, 26.0], dtype=np.float32) + dome[..., None] * np.array([62.0, 32.0, 18.0])
+            ccol = np.array([112.0, 34.0, 24.0], dtype=np.float32) + dome[..., None] * np.array([48.0, 26.0, 14.0])
             # Irregular organic cream wart flecks (varied sizes & jittered positions)
-            n_warts = max(3, int(cr * 0.28))
+            n_warts = max(3, int(cr * 0.26))
             for _ in range(n_warts):
                 wa = rng.uniform(0, 2 * math.pi)
                 wr = rng.uniform(0.12, 0.74) * cr
                 wx, wy = cx + math.cos(wa) * wr, cy + math.sin(wa) * wr
-                wrad = rng.uniform(1.5, max(2.2, cr * 0.14))
+                wrad = rng.uniform(1.4, max(2.0, cr * 0.13))
                 sp = (np.hypot(xx - wx, yy - wy) + (fine - 0.5) * 1.4) < wrad
-                ccol = np.where((sp & cm & (cedt > 2.2))[..., None], np.array([226.0, 212.0, 182.0], dtype=np.float32), ccol)
+                ccol = np.where((sp & cm & (cedt > 2.2))[..., None], np.array([212.0, 198.0, 168.0], dtype=np.float32), ccol)
         else:
             ccol = np.array([88.0, 60.0, 38.0], dtype=np.float32) + dome[..., None] * np.array([66.0, 50.0, 30.0]) + (fine[..., None] - 0.5) * 18.0
 
@@ -1435,9 +1607,9 @@ def synth_scatter_decal(seed: int, kind: str, size: int = 256) -> np.ndarray:
 
     elif kind == "coastal_shells":
         items_s = [
-            (104, 112, 18.0, "scallop", 0.5, np.array([218.0, 198.0, 170.0])),
-            (146, 122, 14.5, "scallop", -1.1, np.array([204.0, 172.0, 146.0])),
-            (122, 148, 17.0, "star", 0.3, np.array([186.0, 112.0, 68.0])),
+            (104, 112, 18.0, "scallop", 0.5, np.array([216.0, 198.0, 172.0])),
+            (146, 122, 14.5, "scallop", -1.1, np.array([198.0, 174.0, 150.0])),
+            (122, 148, 15.5, "star", 0.3, np.array([162.0, 118.0, 90.0])),
             (134, 94, 11.5, "pebble", 0.0, np.array([118.0, 122.0, 120.0])),
             (96, 140, 12.5, "pebble", 0.0, np.array([148.0, 140.0, 124.0])),
             (118, 124, 8.5, "pebble", 0.0, np.array([94.0, 98.0, 98.0])),
@@ -1467,20 +1639,26 @@ def synth_scatter_decal(seed: int, kind: str, size: int = 256) -> np.ndarray:
             mask |= sm
 
     elif kind == "snowdrift":
-        warp = warped_fbm(size, seed=seed + 9, min_freq=3, max_freq=24, warp_px=14.0)
-        dx = (xx - size * 0.5) / 86.0
-        dy = (yy - size * 0.5) / 56.0
-        d = np.hypot(dx, dy) + (warp - 0.5) * 0.35
+        warp = warped_fbm(size, seed=seed + 9, min_freq=3, max_freq=20, warp_px=18.0)
+        ripples = periodic_fbm(size, min_freq=8, max_freq=42, beta=1.55, anisotropy=(3.8, 0.75), angle_rad=0.28, seed=seed + 31)
+        dx = (xx - size * 0.5) / 112.0
+        dy = (yy - size * 0.5 - 16.0 * (dx ** 2)) / 48.0
+        d = np.hypot(dx, dy) + (warp - 0.5) * 0.44
         mask = d < 1.0
         edt = ndimage.distance_transform_edt(mask).astype(np.float32)
-        ridge = np.exp(-((dy + 0.18 * np.sin(dx * 3.0)) ** 2) / 0.18)
-        height = np.where(mask, 0.25 + 0.45 * ridge * np.clip(edt / 22.0, 0.0, 1.0), 0.0)
-        rgb = np.array([224.0, 234.0, 246.0], dtype=np.float32) + (fine[..., None] - 0.5) * 14.0
-        out = shade_height_painterly(height, mask, rgb, ink_creases=None, bevel_strength=0.28, outer_ink_px=0.9, seed=seed)
-        # Soft feathered edges on snowdrift so it blends into snow/tundra seamlessly
-        soft_a = np.clip(edt / 10.0, 0.0, 1.0)
-        out[..., 3] = (out[..., 3].astype(np.float32) * soft_a).astype(np.uint8)
-        return trim_and_fit_rgba(out, max_dim=size, pad_frac=0.05)
+        # Feathery wind-carved sastrugi wisp: delicate snow-on-snow tonal glaze, zero hard edges!
+        crest_line = dy + 0.22 * np.sin(dx * 2.4 + 0.4) + 0.16 * (warp - 0.5)
+        leeward = 1.0 / (1.0 + np.exp(-crest_line * 6.5))
+        c_sun = np.array([245.0, 249.0, 254.0], dtype=np.float32)
+        c_lee = np.array([196.0, 214.0, 235.0], dtype=np.float32)
+        rgb = np.clip(
+            c_sun * (1.0 - leeward[..., None]) + c_lee * leeward[..., None] + (ripples[..., None] - 0.5) * 18.0,
+            0.0,
+            255.0,
+        )
+        soft_a = np.power(np.clip(edt / 34.0, 0.0, 1.0), 1.45) * 0.48 * (0.75 + 0.25 * ripples)
+        rgba = np.concatenate([rgb, np.clip(soft_a * 255.0, 0.0, 255.0)[..., None]], axis=-1).astype(np.uint8)
+        return decontaminate_rgba(trim_and_fit_rgba(rgba, max_dim=size, pad_frac=0.05), alpha_cutoff=4)
 
     out = shade_height_painterly(height, mask, rgb, ink_creases=ink, bevel_strength=0.36, outer_ink_px=1.5, seed=seed)
     return trim_and_fit_rgba(out, max_dim=size, pad_frac=0.06)
@@ -1722,16 +1900,16 @@ def build_sprite_specs(rock_grain: np.ndarray | None) -> list[SpriteSpec]:
         SpriteSpec("understory_cattail_sedge_a.png", "understory", 0.9, 1.7, True, True, ["swamp", "coast"], "warehouse", "nature/plants/water/plants/cattail_b.png", "Maptool Backgrounds, Enviroment/Plants/Water/Plants", max_dim=300, sat_scale=1.0, val_scale=0.98, gamma=1.02, ink_strength=0.38),
         SpriteSpec("understory_swamp_cattails_b.png", "understory", 1.0, 1.8, True, True, ["swamp"], "synthesized", "", "Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0", max_dim=320, generator=lambda: synth_swamp_cattails(seed=977, size=320)),
         SpriteSpec("understory_dune_grass_a.png", "understory", 0.8, 1.5, True, False, ["coast", "savanna"], "warehouse", "nature/plants/temperate/brush/grasslong01_c.png", "Maptool Backgrounds, Enviroment/Plants/Temperate/Brush", max_dim=280, sat_scale=0.94, val_scale=0.92, gamma=1.06, warm_shift=(1.04, 1.0, 0.88), ink_strength=0.36),
-        SpriteSpec("understory_coastal_driftwood.png", "understory", 1.0, 2.0, True, True, ["coast", "swamp"], "synthesized", "", "Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0", max_dim=360, generator=lambda: synth_coastal_driftwood(seed=991)),
+        SpriteSpec("understory_coastal_driftwood.png", "understory", 1.3, 2.4, True, True, ["coast", "swamp"], "synthesized", "", "Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0", max_dim=420, generator=lambda: synth_coastal_driftwood(seed=991)),
 
-        # --- Tier 1: Ground Decals & Micro-Clutter (`decal`, 0.35 - 1.2 tiles) ---
+        # --- Tier 1: Ground Decals & Micro-Clutter (`decal`, 0.28 - 1.2 tiles) ---
         SpriteSpec("decal_moss_pillow_cluster.png", "decal", 0.55, 1.15, True, False, ["temperate_forest", "jungle", "swamp", "taiga"], "synthesized", "", "Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0", max_dim=256, generator=lambda: synth_moss_pillow_decal(seed=1009, size=256)),
         SpriteSpec("decal_moss_patch_a.png", "decal", 0.50, 1.05, True, False, ["temperate_forest", "taiga", "swamp", "tundra"], "warehouse", "overlays/ground/mossy/moss_sc1.png", "Maptool Backgrounds, Enviroment/Overlays/Mossy", max_dim=256, sat_scale=0.94, val_scale=0.92, gamma=1.06, ink_strength=0.32),
         SpriteSpec("decal_moss_patch_b.png", "decal", 0.50, 1.05, True, False, ["temperate_forest", "jungle", "swamp"], "warehouse", "overlays/ground/mossy/moss_jungle_grass.png", "Maptool Backgrounds, Enviroment/Overlays/Mossy", max_dim=256, sat_scale=0.98, val_scale=0.94, gamma=1.05, ink_strength=0.32),
         SpriteSpec("decal_clover_lush_a.png", "decal", 0.40, 0.75, True, False, ["lush_meadow", "temperate_forest"], "warehouse", "overlays/ground/clover/clovers_fl_kpl01_c.png", "Maptool Backgrounds, Enviroment/Overlays/Clover", max_dim=180, sat_scale=0.95, val_scale=0.96, gamma=1.02, ink_strength=0.25),
         SpriteSpec("decal_wildflowers_forgetmenot.png", "decal", 0.40, 0.75, True, False, ["temperate_forest", "lush_meadow", "alpine"], "synthesized", "", "Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0", max_dim=224, generator=lambda: synth_forgetmenot_decal(seed=1021, size=224)),
-        SpriteSpec("decal_mushrooms_toadstools.png", "decal", 0.35, 0.65, True, False, ["temperate_forest", "taiga", "swamp"], "synthesized", "", "Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0", max_dim=240, generator=lambda: synth_mushroom_cluster(seed=1033, red_caps=True, size=240)),
-        SpriteSpec("decal_mushrooms_boletes.png", "decal", 0.35, 0.65, True, False, ["temperate_forest", "taiga", "jungle", "swamp"], "synthesized", "", "Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0", max_dim=240, generator=lambda: synth_mushroom_cluster(seed=1049, red_caps=False, size=240)),
+        SpriteSpec("decal_mushrooms_toadstools.png", "decal", 0.28, 0.42, True, False, ["temperate_forest", "taiga", "swamp"], "synthesized", "", "Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0", max_dim=240, generator=lambda: synth_mushroom_cluster(seed=1033, red_caps=True, size=240)),
+        SpriteSpec("decal_mushrooms_boletes.png", "decal", 0.30, 0.48, True, False, ["temperate_forest", "taiga", "jungle", "swamp"], "synthesized", "", "Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0", max_dim=240, generator=lambda: synth_mushroom_cluster(seed=1049, red_caps=False, size=240)),
         SpriteSpec("decal_leaf_litter_humus.png", "decal", 0.55, 1.10, True, False, ["temperate_forest", "jungle"], "synthesized", "", "Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0", max_dim=256, generator=lambda: synth_scatter_decal(seed=1061, kind="leaf_litter", size=256)),
         SpriteSpec("decal_leaves_autumn_a.png", "decal", 0.50, 0.95, True, False, ["temperate_forest"], "warehouse", "overlays/ground/leaves/leaves02_kpl_b.png", "Maptool Backgrounds, Enviroment/Overlays/Leaves", max_dim=256, sat_scale=0.88, val_scale=0.92, gamma=1.06, ink_strength=0.30),
         SpriteSpec("decal_leaves_russet_b.png", "decal", 0.50, 0.95, True, False, ["temperate_forest", "taiga"], "warehouse", "overlays/ground/leaves/leaves03_kpl_b.png", "Maptool Backgrounds, Enviroment/Overlays/Leaves", max_dim=256, sat_scale=0.78, val_scale=0.88, gamma=1.08, warm_shift=(0.96, 1.04, 0.92), ink_strength=0.30),
@@ -1772,7 +1950,7 @@ PALETTE_SPECS: list[PaletteSpec] = [
     PaletteSpec("tundra", "tundra.png", "tundra", 5, True, ["tundra", "alpine"], True, 2007, "textures/terrain/snow/wintry_tundra.jpg", "textures/terrain/rock/gray/vuklek.png", "Composite from Maptool Textures (Wintry Tundra, Natural/Rock/Gray) + periodic synthesis (`tools/curate_terrain_assets.py`)"),
     PaletteSpec("forest_floor", "forest_floor.png", "forest_floor", 4, True, ["temperate_forest", "jungle", "taiga"], True, 2008, "textures/terrain/dirt/dark/floor_soilandgravel7.jpg", "textures/terrain/grass/dark_green/jungle_floor.jpg", "Composite from Maptool Textures (Natural/Dirt/Dark, Natural/Grass/Dark Green) + periodic synthesis (`tools/curate_terrain_assets.py`)"),
     PaletteSpec("swamp", "swamp.png", "swamp", 6, True, ["swamp"], True, 2009, "textures/terrain/swamp/swamptilelg_sc_dgw.png", "textures/terrain/swamp/swamptilelgbrown_sc_dgw.png", "Composite from Maptool Textures (Natural/Swamp) + periodic synthesis (`tools/curate_terrain_assets.py`)"),
-    PaletteSpec("mud", "mud.png", "swamp", 4, False, ["swamp", "coast"], True, 2010, "textures/terrain/dirt/mud.jpg", "textures/terrain/dirt/dark/floor_soilandgravel7.jpg", "Composite from Maptool Textures (mud, Natural/Dirt/Dark) + periodic synthesis (`tools/curate_terrain_assets.py`)"),
+    PaletteSpec("mud", "mud.png", "swamp", 4, True, ["swamp", "coast"], True, 2010, "textures/terrain/dirt/mud.jpg", "textures/terrain/dirt/dark/floor_soilandgravel7.jpg", "Composite from Maptool Textures (mud, Natural/Dirt/Dark) + periodic synthesis (`tools/curate_terrain_assets.py`)"),
     PaletteSpec("dirt", "dirt.png", "dirt", 4, True, ["temperate_forest", "lush_meadow", "savanna"], True, 2011, "textures/terrain/dirt/dark/floor_soilandgravel7.jpg", "textures/terrain/dirt/light/floor_soilandgravel3.jpg", "Composite from Maptool Textures (Natural/Dirt) + periodic synthesis (`tools/curate_terrain_assets.py`)"),
     PaletteSpec("dirt_dry", "dirt_dry.png", "dirt", 4, True, ["savanna", "desert"], True, 2012, "textures/terrain/dirt/light/floor_soilandgravel4.jpg", "textures/terrain/dirt/light/floor_soilandgravel5.jpg", "Composite from Maptool Textures (Natural/Dirt/Light) + periodic synthesis (`tools/curate_terrain_assets.py`)"),
     PaletteSpec("rock_gray", "rock_gray.png", "rock", 6, True, ["alpine", "temperate_forest", "tundra", "coast"], True, 2013, "textures/terrain/rock/gray/vuklek.png", "textures/terrain/rock/slate_rough.jpg", "Composite from Maptool Textures (Natural/Rock/Gray, slate rough) + periodic synthesis (`tools/curate_terrain_assets.py`)"),
@@ -2037,6 +2215,120 @@ def render_catalog_sheets(
     psheet.save(catalog_out.with_name("palette_2x2_seamless_inspection.png"))
 
 
+def polish_decal_borders_in_place() -> None:
+    """Eliminate rectangular crop edges on warehouse ground decals & soften glacial ice cracks."""
+    border_decals = [
+        ("decal_moss_patch_a.png", 3101),
+        ("decal_moss_patch_b.png", 3102),
+        ("decal_leaves_autumn_a.png", 3103),
+        ("decal_leaves_russet_b.png", 3104),
+        ("decal_swamp_duckweed.png", 3105),
+        ("decal_clover_lush_a.png", 3106),
+        ("decal_ice_fractured.png", 3107),
+    ]
+    for fname, seed in border_decals:
+        p = CLUTTER_DIR / fname
+        if not p.exists():
+            continue
+        rgba = np.asarray(Image.open(p).convert("RGBA"), dtype=np.float32)
+        h, w = rgba.shape[:2]
+        sz = max(h, w)
+        warp = warped_fbm(sz, seed=seed, min_freq=3, max_freq=18, warp_px=16.0)[:h, :w]
+        tuft = periodic_fbm(sz, min_freq=7, max_freq=42, beta=1.55, seed=seed + 17)[:h, :w]
+        yy, xx = np.meshgrid(np.linspace(-1.0, 1.0, h, dtype=np.float32), np.linspace(-1.0, 1.0, w, dtype=np.float32), indexing="ij")
+        ang = np.arctan2(yy, xx)
+        r = np.hypot(xx, yy)
+        lobes = 0.78 + 0.10 * np.cos(ang * 5.0 + 0.6) + 0.06 * np.cos(ang * 9.0 - 0.8) + 0.24 * (warp - 0.5)
+        organ_a = np.clip((lobes - r) / 0.22, 0.0, 1.0) * (0.82 + 0.18 * tuft)
+        rgba[..., 3] *= organ_a
+
+        if fname == "decal_ice_fractured.png":
+            # Replace dark ink cracks with translucent glacier-blue frost lines on snow
+            rgb = rgba[..., :3]
+            luma = (0.299 * rgb[..., 0] + 0.587 * rgb[..., 1] + 0.114 * rgb[..., 2]) / 255.0
+            dark_t = np.clip((0.68 - luma) / 0.50, 0.0, 1.0)[..., None]
+            ice_blue = np.array([152.0, 184.0, 214.0], dtype=np.float32)
+            rgba[..., :3] = rgb * (1.0 - 0.82 * dark_t) + ice_blue * (0.82 * dark_t)
+            rgba[..., 3] *= 0.58
+
+        cleaned = decontaminate_rgba(np.clip(rgba, 0, 255).astype(np.uint8), alpha_cutoff=8)
+        Image.fromarray(cleaned, mode="RGBA").save(p)
+
+
+def polish_palette_brushstrokes_in_place() -> None:
+    """Enhance periodic mid-band painterly gouache brushstroke relief across all 30 palette PNGs."""
+    n = PALETTE_SIZE
+    ky = np.fft.fftfreq(n) * n
+    kx = np.fft.rfftfreq(n) * n
+    gx, gy = np.meshgrid(kx, ky)
+    k = np.hypot(gx, gy)
+    # Smooth raised-bell spectral boost on k = 6..68 cycles / 512px (survives 52 px/tile + dual-UV mix)
+    log_k = np.log2(np.maximum(k, 1.0))
+    band_bell = np.exp(-0.5 * ((log_k - math.log2(24.0)) / 1.15) ** 2).astype(np.float32)
+    band_bell[0, 0] = 0.0
+
+    for pspec in PALETTE_SPECS:
+        dst = PALETTE_DIR / pspec.filename
+        if not dst.exists():
+            continue
+        arr = np.asarray(Image.open(dst).convert("RGBA"), dtype=np.float32)
+        rgb = arr[..., :3].copy()
+
+        # Harmonize outlier hues first (pine humus & sandstone buff)
+        if pspec.id == "forest_floor_pine":
+            mean_p = rgb.mean(axis=(0, 1), keepdims=True)
+            target_mean = np.array([68.0, 56.0, 34.0], dtype=np.float32)[None, None, :]
+            rgb = (rgb - mean_p) * 0.95 + target_mean
+        elif pspec.id == "rock_sandstone":
+            mean_s = rgb.mean(axis=(0, 1), keepdims=True)
+            target_mean = np.array([124.0, 102.0, 78.0], dtype=np.float32)[None, None, :]
+            rgb = (rgb - mean_s) * 0.88 + target_mean
+
+        mean_rgb = rgb.mean(axis=(0, 1), keepdims=True)
+        # Target mid-band luminance gradient RMS so repeating `--polish-assets` is idempotent!
+        luma = (0.2126 * rgb[..., 0] + 0.7152 * rgb[..., 1] + 0.0722 * rgb[..., 2]) / 255.0
+        dx_l = np.roll(luma, -2, axis=1) - np.roll(luma, 2, axis=1)
+        dy_l = np.roll(luma, -2, axis=0) - np.roll(luma, 2, axis=0)
+        cur_grad = float(np.sqrt(np.mean(dx_l * dx_l + dy_l * dy_l)))
+
+        is_snow = pspec.id in ("snow", "rock_snow")
+        target_grad = 0.088 if is_snow else (0.132 if "water" in pspec.id else 0.148)
+        if cur_grad < target_grad * 0.94:
+            # 1) Amplify existing warehouse periodic mid-band detail
+            spec_gain = 1.0 + (0.62 if not is_snow else 0.22) * band_bell
+            for c in range(3):
+                sp_c = np.fft.rfft2(rgb[..., c] - mean_rgb[0, 0, c])
+                rgb[..., c] = mean_rgb[0, 0, c] + np.fft.irfft2(sp_c * spec_gain, s=(n, n)).astype(np.float32)
+
+            # 2) Layer crisp periodic domain-warped gouache brushstrokes (clumps, ripples, facets)
+            aniso = (2.6, 0.78) if ("sand" in pspec.id or "beach" in pspec.id or "water" in pspec.id) else (1.7, 0.9)
+            ang = 0.46 if "water" not in pspec.id else -0.38
+            tuft = warped_fbm(n, seed=pspec.seed + 701, min_freq=10, max_freq=52, warp_px=11.0)
+            stroke = periodic_fbm(n, min_freq=14, max_freq=64, beta=1.35, anisotropy=aniso, angle_rad=ang, seed=pspec.seed + 709)
+            field = 0.56 * tuft + 0.44 * stroke
+            # NW sunlit micro-bevel + tonal pigment modulation (strictly zero-mean & wrap-exact)
+            bgx = np.roll(field, -2, axis=1) - np.roll(field, 2, axis=1)
+            bgy = np.roll(field, -2, axis=0) - np.roll(field, 2, axis=0)
+            bevel = -bgx - bgy
+            bevel -= float(bevel.mean())
+            pigment = field - float(field.mean())
+
+            rel_amp = 10.0 if is_snow else (22.0 if "water" in pspec.id else 26.0)
+            pig_amp = 9.0 if is_snow else (18.0 if "water" in pspec.id else 22.0)
+            # Warm sunlit crest / cool shadow trough tint
+            delta = (
+                bevel[..., None] * rel_amp * np.array([1.06, 1.02, 0.88], dtype=np.float32)
+                + pigment[..., None] * pig_amp * np.array([1.04, 1.00, 0.90], dtype=np.float32)
+            )
+            rgb = rgb + delta
+            # Re-center mean RGB so overall biome color temperature/exposure never drifts
+            rgb = rgb - rgb.mean(axis=(0, 1), keepdims=True) + mean_rgb
+
+        arr[..., :3] = np.clip(rgb, 0.0, 255.0)
+        arr[..., 3] = 255.0
+        Image.fromarray(arr.astype(np.uint8), mode="RGBA").save(dst)
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     CLUTTER_DIR.mkdir(parents=True, exist_ok=True)
     PALETTE_DIR.mkdir(parents=True, exist_ok=True)
@@ -2058,13 +2350,16 @@ def cmd_build(args: argparse.Namespace) -> int:
     resolver = WarehouseResolver(wh if wh_ok else None, stage_dir)
 
     rock_grain = resolver.try_load_rgb("textures/terrain/rock/gray/vuklek.png")
+    if rock_grain is None and (PALETTE_DIR / "rock_gray.png").exists():
+        rock_grain = np.asarray(Image.open(PALETTE_DIR / "rock_gray.png").convert("RGB"), dtype=np.uint8)
     sprite_specs = build_sprite_specs(rock_grain)
 
     print(f"[1/4] Building & cleaning {len(sprite_specs)} battlemap clutter sprites...", flush=True)
     sprite_manifest: list[dict] = []
     for spec in sprite_specs:
         dst = CLUTTER_DIR / spec.filename
-        if args.reuse_built and dst.exists():
+        reuse_this = args.reuse_built or (args.synth_only and spec.source_kind != "synthesized")
+        if reuse_this and dst.exists():
             with Image.open(dst) as im:
                 w, h = im.size
         elif spec.source_kind == "existing":
@@ -2111,12 +2406,17 @@ def cmd_build(args: argparse.Namespace) -> int:
             }
         )
 
+    if args.polish_assets:
+        print("[1.5/4] Polishing rectangular decal borders and periodic palette brushstrokes...", flush=True)
+        polish_decal_borders_in_place()
+        polish_palette_brushstrokes_in_place()
+
     print(f"[2/4] Building {len(PALETTE_SPECS)} seamless 512x512 RGBA8 ground palette textures...", flush=True)
     palette_manifest: list[dict] = []
     max_seam_ratio = 0.0
     for pspec in PALETTE_SPECS:
         dst = PALETTE_DIR / pspec.filename
-        if args.reuse_built and dst.exists():
+        if (args.reuse_built or args.synth_only) and dst.exists():
             im = Image.open(dst).convert("RGBA")
         else:
             ta = resolver.try_load_rgb(pspec.tex_a_rel)
@@ -2229,6 +2529,8 @@ def main() -> int:
     p_build.add_argument("--manifest-out", type=str, default="", help="Output path for curated_assets_manifest.json")
     p_build.add_argument("--catalog-sheet", type=str, default="", help="Output path for full visual catalog sheet PNG")
     p_build.add_argument("--reuse-built", action="store_true", help="Reuse already-built PNGs on disk when writing manifest and catalog sheets")
+    p_build.add_argument("--synth-only", action="store_true", help="Regenerate synthesized sprites while reusing warehouse and palette PNGs on disk")
+    p_build.add_argument("--polish-assets", action="store_true", help="Feather rectangular warehouse decals and boost periodic palette brushstrokes")
 
     p_sheets = sub.add_parser("sheets", help="Render candidate contact sheets from warehouse.")
     p_sheets.add_argument("--warehouse", type=str, default="", help="Path to assets/library")
