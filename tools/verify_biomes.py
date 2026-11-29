@@ -18,8 +18,9 @@ Checks:
      multi-tier layer textures exist & decode cleanly)
    - assets/terrain/clutter/ATTRIBUTIONS.md (and palette/ATTRIBUTIONS.md if present: zero
      unattributed PNG files on disk and zero missing attributed filenames)
-4. Visual montage (--montage <out.png>): renders all 11 biome scenes + river_scene +
-   planet_coast (+ optional reference battlemap) at 640x360 per panel with metric headers.
+4. Visual montage (--montage <out.png>): renders all 14 strict terrain scenes (11 biome scenes +
+   river_scene + planet_coast + planet_seam, plus optional reference battlemap) at 640x360 per
+   panel with metric headers.
 """
 
 from __future__ import annotations
@@ -66,7 +67,8 @@ BIOME_SCENES: list[str] = [
 ]
 
 ALL_SCENES: list[str] = EXISTING_SCENES + BIOME_SCENES
-MONTAGE_SCENES: list[str] = BIOME_SCENES + ["river_scene", "planet_coast"]
+STRICT_SCENES: list[str] = BIOME_SCENES + ["river_scene", "planet_coast", "planet_seam"]
+MONTAGE_SCENES: list[str] = STRICT_SCENES
 
 # Pre-measured metrics from the reference tabletop battlemap (`media_1795821203623_e3cd2937.jpg`),
 # shown in the comparison table whenever `--reference` is omitted (e.g. inside sandboxed runs).
@@ -94,6 +96,7 @@ WATER_HEAVY_SCENES: set[str] = {
     "biome_coast",
     "river_scene",
     "planet_coast",
+    "planet_seam",
 }
 THRESHOLDS = {
     "lum_range_min": 0.22,
@@ -263,34 +266,34 @@ def compute_metrics(rgb: np.ndarray) -> dict[str, Any]:
     mean_b = float(rgb_f[..., 2].mean())
 
     return {
-        "lum_p05": round(p05, 4),
-        "lum_p50": round(p50, 4),
-        "lum_p95": round(p95, 4),
-        "lum_range": round(lum_range, 4),
-        "shadow_frac": round(shadow_frac, 4),
-        "highlight_frac": round(highlight_frac, 4),
-        "clip_frac": round(clip_frac, 4),
-        "sobel_rms": round(sobel_rms, 4),
-        "laplacian_rms": round(laplacian_rms, 4),
-        "fft_peak": round(fft_peak, 2),
-        "fft_offaxis": round(fft_offaxis, 2),
-        "sat_mean": round(sat_mean, 4),
-        "sat_p90": round(sat_p90, 4),
-        "sat_iqr": round(sat_iqr, 4),
-        "rgb_mean": [round(mean_r, 3), round(mean_g, 3), round(mean_b, 3)],
+        "lum_p05": p05,
+        "lum_p50": p50,
+        "lum_p95": p95,
+        "lum_range": lum_range,
+        "shadow_frac": shadow_frac,
+        "highlight_frac": highlight_frac,
+        "clip_frac": clip_frac,
+        "sobel_rms": sobel_rms,
+        "laplacian_rms": laplacian_rms,
+        "fft_peak": fft_peak,
+        "fft_offaxis": fft_offaxis,
+        "sat_mean": sat_mean,
+        "sat_p90": sat_p90,
+        "sat_iqr": sat_iqr,
+        "rgb_mean": [mean_r, mean_g, mean_b],
     }
 
 
 def evaluate_quality_flags(scene_name: str, m: dict[str, Any]) -> list[str]:
-    """Check metrics against painterly battlemap thresholds and return human-readable warnings."""
+    """Check raw full-precision metrics against painterly battlemap thresholds."""
     flags: list[str] = []
     min_dr = THRESHOLDS["lum_range_min_bright"] if scene_name in BRIGHT_BIOMES else THRESHOLDS["lum_range_min"]
     if m["lum_range"] < min_dr:
-        flags.append(f"flat_contrast(DR={m['lum_range']:.2f}<{min_dr:.2f})")
+        flags.append(f"flat_contrast(DR={m['lum_range']:.4f}<{min_dr:.2f})")
 
     if scene_name in ("biome_temperate_forest", "biome_jungle", "biome_taiga", "biome_swamp"):
         if m["shadow_frac"] < THRESHOLDS["shadow_frac_min_foliage"]:
-            flags.append(f"shallow_shadows(shad={m['shadow_frac'] * 100:.1f}%<2.0%)")
+            flags.append(f"shallow_shadows(shad={m['shadow_frac'] * 100:.2f}%<2.0%)")
 
     min_sobel = (
         THRESHOLDS["sobel_rms_min_water"]
@@ -298,16 +301,16 @@ def evaluate_quality_flags(scene_name: str, m: dict[str, Any]) -> list[str]:
         else THRESHOLDS["sobel_rms_min"]
     )
     if m["sobel_rms"] < min_sobel or m["laplacian_rms"] < THRESHOLDS["laplacian_rms_min"]:
-        flags.append(f"low_detail(sob={m['sobel_rms']:.3f},lap={m['laplacian_rms']:.3f})")
+        flags.append(f"low_detail(sob={m['sobel_rms']:.4f},lap={m['laplacian_rms']:.4f})")
 
     if m["fft_offaxis"] > THRESHOLDS["fft_offaxis_max"]:
-        flags.append(f"periodic_banding(fft_off={m['fft_offaxis']:.1f}>{THRESHOLDS['fft_offaxis_max']})")
+        flags.append(f"periodic_banding(fft_off={m['fft_offaxis']:.3f}>{THRESHOLDS['fft_offaxis_max']})")
     elif m["fft_peak"] > THRESHOLDS["fft_peak_max"]:
-        flags.append(f"periodic_tiling(fft={m['fft_peak']:.1f}>{THRESHOLDS['fft_peak_max']})")
+        flags.append(f"periodic_tiling(fft={m['fft_peak']:.3f}>{THRESHOLDS['fft_peak_max']})")
 
     min_sat = THRESHOLDS["sat_mean_min_cold"] if scene_name in LOW_SAT_BIOMES else THRESHOLDS["sat_mean_min"]
     if m["sat_mean"] < min_sat:
-        flags.append(f"washed_color(sat={m['sat_mean']:.2f}<{min_sat:.2f})")
+        flags.append(f"washed_color(sat={m['sat_mean']:.4f}<{min_sat:.2f})")
 
     return flags
 
@@ -490,7 +493,7 @@ def build_montage(
     font = ImageFont.load_default()
 
     title = (
-        f"Zeta Planetary Biome Visual Harness  |  {len(BIOME_SCENES)} Biomes + river_scene + planet_coast  |  "
+        f"Zeta Planetary Biome Visual Harness  |  {len(STRICT_SCENES)} Strict Terrain Scenes  |  "
         f"Metrics: DR(p95-p05)  Shad(<0.18)  Lap(sharpness)  FFT_off(striping)  Sat"
     )
     draw.rectangle([0, 0, canvas_w, banner_h], fill=(28, 32, 38))
@@ -539,7 +542,11 @@ def main() -> int:
     parser.add_argument("--montage", type=Path, default=None, help="output path for labeled multi-biome montage PNG")
     parser.add_argument("--json", dest="json_out", type=Path, default=None, help="optional JSON report output path")
     parser.add_argument("--biomes-only", action="store_true", help="only require the 11 biome_* PNGs in shots_dir")
-    parser.add_argument("--strict-quality", action="store_true", help="exit non-zero if any biome quality threshold warns")
+    parser.add_argument(
+        "--strict-quality",
+        action="store_true",
+        help="exit non-zero if any of the 14 strict terrain scenes warns on a quality threshold",
+    )
     args = parser.parse_args()
 
     shots_dir = args.shots_dir_opt or args.shots_dir
@@ -577,7 +584,7 @@ def main() -> int:
             roi = terrain_roi(scene, rgb)
             m = compute_metrics(roi)
             metrics_by_scene[scene] = m
-            if scene.startswith("biome_") or scene in ("river_scene", "planet_coast"):
+            if scene in STRICT_SCENES:
                 flags_by_scene[scene] = evaluate_quality_flags(scene, m)
             else:
                 flags_by_scene[scene] = []
@@ -604,7 +611,7 @@ def main() -> int:
     table_ref = ref_metrics if ref_metrics is not None else DEFAULT_REFERENCE_METRICS
     print(format_table_row("REFERENCE_BATTLEMAP", table_ref, "REF"))
 
-    report_scenes = [s for s in MONTAGE_SCENES if s in metrics_by_scene]
+    report_scenes = [s for s in STRICT_SCENES if s in metrics_by_scene]
     for scene in report_scenes:
         flags = flags_by_scene.get(scene, [])
         status = "PASS" if not flags else ("WARN: " + ", ".join(flags))
@@ -632,9 +639,16 @@ def main() -> int:
     if audit_errors or integrity_errors:
         return 1
     if args.strict_quality:
-        biome_warns = sum(1 for s in BIOME_SCENES if flags_by_scene.get(s))
-        if biome_warns > 0:
-            print(f"Strict quality check failed: {biome_warns} biome scene(s) have quality warnings.", file=sys.stderr)
+        strict_targets = BIOME_SCENES if args.biomes_only else STRICT_SCENES
+        missing_strict = [s for s in strict_targets if s not in flags_by_scene]
+        strict_warns = sum(1 for s in strict_targets if flags_by_scene.get(s))
+        if missing_strict or strict_warns > 0:
+            print(
+                f"Strict quality check failed: {strict_warns}/{len(strict_targets)} strict terrain scene(s) have quality warnings"
+                + (f" (missing: {missing_strict})" if missing_strict else "")
+                + ".",
+                file=sys.stderr,
+            )
             return 1
     return 0
 

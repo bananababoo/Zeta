@@ -11,7 +11,6 @@ use std::sync::Arc;
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
 use bevy::sprite_render::MeshMaterial2d;
-// `RequestRedraw`: bevy_window-0.20.1/src/event.rs:61.
 use bevy::window::RequestRedraw;
 use zeta_core::entity::EntityId;
 use zeta_core::grid::{GridPos, MapBounds};
@@ -40,9 +39,9 @@ use crate::terrain_palette::{
 
 /// Draw order of fallback grid squares and the standalone map quad (above planetary chunks
 /// at `-1.0`).
-const SQUARE_DEPTH: f32 = 0.0;
+pub(crate) const SQUARE_DEPTH: f32 = 0.0;
 /// Draw order of entities, above the terrain.
-const ENTITY_DEPTH: f32 = 1.0;
+pub(crate) const ENTITY_DEPTH: f32 = 1.0;
 /// Draw order of a label relative to its entity.
 const LABEL_DEPTH: f32 = 1.0;
 /// Share of a square an entity's colored square covers, so neighbors stay apart.

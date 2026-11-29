@@ -13,87 +13,57 @@ use super::sampler::{TileSample, splitmix64, value_noise_3d};
 /// distance for a chunk pass a window padded by this many tiles on every side.
 pub const SHORE_DISTANCE_MAX_TILES: u8 = 16;
 
+/// Tiles per radian of arc at a cube-face center (`FACE_TILES` squares span `pi / 2`).
+pub const TILES_PER_RADIAN: f64 = FACE_TILES as f64 / std::f64::consts::FRAC_PI_2;
+
+/// Largest elevation step (feet) to an edge neighbor that still counts as walkable ground;
+/// anything steeper is exposed rock.
+pub const ROCK_MIN_SLOPE_STEP_FT: i32 = 10;
+
 /// Seed of [`tile_hash`]. Changing it reshuffles every deterministic scatter on the planet.
 const TILE_HASH_SEED: u64 = 0x5A3E_7C1D_0B9F_2468;
 
-/// Seed of the low-frequency dirt patch noise.
 const DIRT_PATCH_SEED: u64 = 0x1F2E_3D4C_5B6A_7988;
-/// Seed of the low-frequency swamp patch noise.
 const SWAMP_PATCH_SEED: u64 = 0x7A6B_5C4D_3E2F_1009;
-
-/// Typical diameter of a bare dirt patch, in tiles.
 const DIRT_PATCH_TILES: f64 = 20.0;
-/// Typical diameter of a swamp pool, in tiles.
 const SWAMP_PATCH_TILES: f64 = 48.0;
-/// Seeds and scales for organic shallow-water shoal and lagoon undulation.
 const SHOAL_MACRO_SEED: u64 = 0x8E9F_A0B1_C2D3_E4F5;
 const SHOAL_MICRO_SEED: u64 = 0x9FA0_B1C2_D3E4_F506;
 const SHOAL_MACRO_TILES: f64 = 52.0;
 const SHOAL_MICRO_TILES: f64 = 16.0;
-/// Seeds and scales for multi-scale beach coves and coastal bluff contour smoothing.
 const BEACH_MACRO_SEED: u64 = 0xA1B2_C3D4_E5F6_0718;
 const BEACH_PATCH_SEED: u64 = 0x2B3C_4D5E_6F70_8192;
 const BEACH_ELEV_SEED: u64 = 0xB2C3_D4E5_F607_1829;
 const BEACH_MACRO_TILES: f64 = 26.0;
-/// Typical length of a stretch of local beach cove, in tiles.
 const BEACH_PATCH_TILES: f64 = 8.5;
 const BEACH_ELEV_PATCH_TILES: f64 = 16.0;
-/// Smooth beach threshold in tiles from shore (perturbed by macro and local cove [`patch_noise`]).
 const BEACH_MAX_SHORE_DISTANCE: f32 = 4.8;
-/// Seed of the coherent rocky outcrop patch noise on upland hills.
 const ROCK_OUTCROP_PATCH_SEED: u64 = 0x6D7E_8F90_A1B2_C3D4;
-/// Typical diameter of an exposed rocky crag patch on upland hills, in tiles.
 const ROCK_OUTCROP_PATCH_TILES: f64 = 40.0;
-/// Minimum elevation (feet) at which coherent upland rocky crag domes form.
 const ROCK_OUTCROP_MIN_ELEVATION_FT: i32 = 1_400;
-/// Minimum `patch_noise` value for an upland hill (`elevation_ft >= 1,400`) to expose a rock crag.
 const ROCK_OUTCROP_MIN_NOISE: f32 = 0.66;
-/// Seeds of the coherent threshold offsets ([`boundary_noise`]).
 const TEMPERATURE_OFFSET_SEED: u64 = 0x3C4D_5E6F_7081_92A3;
 const MOISTURE_OFFSET_SEED: u64 = 0x4D5E_6F70_8192_A3B4;
 const FOLIAGE_OFFSET_SEED: u64 = 0x5E6F_7081_92A3_B4C5;
-/// Octaves of [`boundary_noise`]: feature size in tiles and weight (weights sum to 1).
 const BOUNDARY_NOISE_OCTAVES: [(f64, f32); 3] = [(400.0, 0.5), (120.0, 0.3), (36.0, 0.2)];
 
-/// Tiles per radian of arc at a face center (`FACE_TILES` squares span `pi / 2`).
-const TILES_PER_RADIAN: f64 = FACE_TILES as f64 / std::f64::consts::FRAC_PI_2;
-
-/// Water within this many tiles of land is shallow.
 const SHALLOW_WATER_SHORE_TILES: u8 = 8;
-/// Water no deeper than this (feet below sea level) is shallow regardless of shore distance.
 const SHALLOW_WATER_MAX_DEPTH_FT: i32 = 20;
-/// Largest elevation step (feet) to an edge neighbor that still counts as walkable ground;
-/// anything steeper is exposed rock.
-const ROCK_MIN_SLOPE_STEP_FT: i32 = 10;
-/// Land at or above this elevation with sparse foliage is alpine rock.
 const ALPINE_ROCK_MIN_ELEVATION_FT: i32 = 10_000;
-/// Foliage below this counts as sparse for the alpine rock rule.
 const ALPINE_ROCK_MAX_FOLIAGE: f32 = 0.2;
-/// Land at or below this temperature (degrees Celsius, after jitter) is snow: polar ice.
 const SNOW_MAX_TEMPERATURE_C: f32 = -12.0;
-/// Mountain land at or above this elevation gets snow at a milder temperature (snowcaps).
 const ALPINE_SNOW_MIN_ELEVATION_FT: i32 = 8_000;
-/// Mountain land at or below this temperature (degrees Celsius, after jitter) is snow.
-/// Combined with the lapse rate this puts the snowline near 16,000 ft at the equator and
-/// near 8,500 ft at 45 degrees of latitude.
+/// Combined with the lapse rate, `-6.0 C` above `8,000 ft` places the snowline near `16,000 ft`
+/// at the equator and `8,500 ft` at `45` degrees latitude.
 const ALPINE_SNOW_MAX_TEMPERATURE_C: f32 = -6.0;
-/// Beaches only form on land this close to sea level (feet).
 const BEACH_MAX_ELEVATION_FT: i32 = 25;
-/// Moisture below this (after jitter) is open sand desert.
 const DESERT_MAX_MOISTURE: f32 = 0.12;
-/// Swamps need at least this moisture.
 const SWAMP_MIN_MOISTURE: f32 = 0.75;
-/// Swamps form only on flat land at or below this elevation (feet).
 const SWAMP_MAX_ELEVATION_FT: i32 = 300;
-/// Swamps freeze over below this temperature (degrees Celsius).
 const SWAMP_MIN_TEMPERATURE_C: f32 = 2.0;
-/// Foliage at or above this (after jitter) is forest floor.
 const FOREST_MIN_FOLIAGE: f32 = 0.55;
-/// Land colder than this (degrees Celsius, after jitter) but above snow is tundra.
 const TUNDRA_MAX_TEMPERATURE_C: f32 = -4.0;
-/// Moisture below this (after jitter) is dry grass.
 const DRY_GRASS_MAX_MOISTURE: f32 = 0.3;
-/// Moisture at or above this (after jitter) is lush grass.
 const LUSH_GRASS_MIN_MOISTURE: f32 = 0.6;
 
 /// Closed set of natural ground surfaces a 5-foot square can show.
@@ -337,7 +307,6 @@ pub fn ground_cover(input: &GroundCoverInput) -> GroundCover {
         return GroundCover::Tundra;
     }
 
-    // Patches: smooth noise in [-1, 1]; drier ground exposes more dirt.
     let dirt_threshold = 0.35 + moisture.clamp(0.0, 1.0) * 0.3;
     if patch_noise(input.tile, DIRT_PATCH_TILES, DIRT_PATCH_SEED) > dirt_threshold {
         return GroundCover::Dirt;
@@ -559,7 +528,11 @@ mod tests {
         for tile in tiles(20_000) {
             let unit = hash_unit(tile_hash(tile), 42);
             assert!((0.0..1.0).contains(&unit));
-            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "unit lies in [0.0, 1.0), so unit * 10.0 lies in [0.0, 10.0)"
+            )]
             let bucket = (unit * 10.0) as usize;
             buckets[bucket] += 1;
         }

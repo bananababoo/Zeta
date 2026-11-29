@@ -20,8 +20,8 @@ pub use cube_sphere::{
     unit_vec_to_face_uv, unit_vec_to_tile,
 };
 pub use ground::{
-    GroundCover, GroundCoverInput, SHORE_DISTANCE_MAX_TILES, ground_cover, hash_unit,
-    shore_distances, tile_hash,
+    GroundCover, GroundCoverInput, ROCK_MIN_SLOPE_STEP_FT, SHORE_DISTANCE_MAX_TILES,
+    TILES_PER_RADIAN, ground_cover, hash_unit, shore_distances, tile_hash,
 };
 pub use region::{
     RegionFootprint, RegionOverlap, point_in_polygon, polygons_overlap, validate_non_overlapping,

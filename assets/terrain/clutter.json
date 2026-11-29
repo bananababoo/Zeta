@@ -4,112 +4,141 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.68,
-          "cluster_strength": 0.65,
-          "cluster_scale_tiles": 14.0,
+          "density": 0.9,
+          "cluster_strength": 0.44,
+          "cluster_scale_tiles": 15.0,
           "cluster_seed_offset": 701,
           "rotatable": true,
-          "tint_variation": 0.12,
-          "shadow_alpha": 0.2,
-          "shadow_offset_tiles": [
-            0.07,
-            0.09
-          ],
-          "sprites": [
-            {
-              "texture": "terrain/clutter/grassclump_a.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grassclump_c.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grassclump_g.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grass_patch5_blu.png",
-              "weight": 4,
-              "min_size_tiles": 0.48,
-              "max_size_tiles": 0.88
-            },
-            {
-              "texture": "terrain/clutter/dense_clover_patch_plant.png",
-              "weight": 4,
-              "min_size_tiles": 0.48,
-              "max_size_tiles": 0.86
-            },
-            {
-              "texture": "terrain/clutter/decal_clover_lush_a.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.84
-            },
-            {
-              "texture": "terrain/clutter/decal_moss_pillow_cluster.png",
-              "weight": 2,
-              "min_size_tiles": 0.52,
-              "max_size_tiles": 0.96
-            },
-            {
-              "texture": "terrain/clutter/decal_wildflowers_forgetmenot.png",
-              "weight": 5,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8
-            },
-            {
-              "texture": "terrain/clutter/wasurenagusa_blu.png",
-              "weight": 4,
-              "min_size_tiles": 0.45,
-              "max_size_tiles": 0.74
-            },
-            {
-              "texture": "terrain/clutter/white_aa_a.png",
-              "weight": 4,
-              "min_size_tiles": 0.45,
-              "max_size_tiles": 0.74,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/zinnia_gold_small_b.png",
-              "weight": 4,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.72
-            },
-            {
-              "texture": "terrain/clutter/zinnia_purple_small_b.png",
-              "weight": 4,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.72
-            }
-          ]
-        },
-        {
-          "tier": "understory",
-          "density": 0.44,
-          "clearance_tiles": 1.45,
-          "cell_step_tiles": 4,
-          "cluster_strength": 0.58,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 701,
-          "rotatable": true,
-          "tint_variation": 0.14,
+          "tint_variation": 0.28,
           "shadow_alpha": 0.44,
           "shadow_offset_tiles": [
             0.16,
             0.21
           ],
-          "shadow_scale": 1.04,
+          "shadow_scale": 1.06,
+          "sprites": [
+            {
+              "texture": "terrain/clutter/grassclump_a.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grassclump_c.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grassclump_g.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grass_patch5_blu.png",
+              "weight": 4,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.04
+            },
+            {
+              "texture": "terrain/clutter/dense_clover_patch_plant.png",
+              "weight": 4,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.05
+            },
+            {
+              "texture": "terrain/clutter/decal_clover_lush_a.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 1.02
+            },
+            {
+              "texture": "terrain/clutter/decal_moss_pillow_cluster.png",
+              "weight": 4,
+              "min_size_tiles": 0.64,
+              "max_size_tiles": 1.15
+            },
+            {
+              "texture": "terrain/clutter/decal_moss_patch_a.png",
+              "weight": 3,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.1
+            }
+          ]
+        },
+        {
+          "tier": "decal",
+          "density": 0.62,
+          "cluster_strength": 0.64,
+          "cluster_scale_tiles": 13.0,
+          "cluster_seed_offset": 703,
+          "rotatable": true,
+          "tint_variation": 0.26,
+          "shadow_alpha": 0.4,
+          "shadow_offset_tiles": [
+            0.13,
+            0.17
+          ],
+          "sprites": [
+            {
+              "texture": "terrain/clutter/decal_wildflowers_forgetmenot.png",
+              "weight": 5,
+              "min_size_tiles": 0.56,
+              "max_size_tiles": 0.96
+            },
+            {
+              "texture": "terrain/clutter/wasurenagusa_blu.png",
+              "weight": 4,
+              "min_size_tiles": 0.52,
+              "max_size_tiles": 0.88
+            },
+            {
+              "texture": "terrain/clutter/white_aa_a.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/zinnia_gold_small_b.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98
+            },
+            {
+              "texture": "terrain/clutter/zinnia_purple_small_b.png",
+              "weight": 4,
+              "min_size_tiles": 0.5,
+              "max_size_tiles": 0.84
+            },
+            {
+              "texture": "terrain/clutter/red_flower_jhd_c.png",
+              "weight": 2,
+              "min_size_tiles": 0.42,
+              "max_size_tiles": 0.68
+            }
+          ]
+        },
+        {
+          "tier": "understory",
+          "density": 0.46,
+          "clearance_tiles": 1.35,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.86,
+          "cluster_scale_tiles": 15.0,
+          "cluster_seed_offset": 701,
+          "rotatable": true,
+          "tint_variation": 0.26,
+          "shadow_alpha": 0.62,
+          "shadow_offset_tiles": [
+            0.2,
+            0.26
+          ],
+          "shadow_scale": 1.1,
           "sprites": [
             {
               "texture": "terrain/clutter/understory_shrub_woodland_a.png",
@@ -130,39 +159,57 @@
               "max_size_tiles": 1.55
             },
             {
-              "texture": "terrain/clutter/understory_fern_lush_b.png",
+              "texture": "terrain/clutter/understory_shrub_berry_flower.png",
               "weight": 2,
+              "min_size_tiles": 0.8,
+              "max_size_tiles": 1.28
+            },
+            {
+              "texture": "terrain/clutter/understory_fern_lush_b.png",
+              "weight": 3,
               "min_size_tiles": 0.95,
-              "max_size_tiles": 1.65
+              "max_size_tiles": 1.68
             },
             {
               "texture": "terrain/clutter/understory_fern_fronds_a.png",
-              "weight": 1,
+              "weight": 3,
               "min_size_tiles": 1.0,
-              "max_size_tiles": 1.75
+              "max_size_tiles": 1.72
+            },
+            {
+              "texture": "terrain/clutter/understory_fern_spread_c.png",
+              "weight": 2,
+              "min_size_tiles": 0.92,
+              "max_size_tiles": 1.6
+            },
+            {
+              "texture": "terrain/clutter/understory_bracken_bed_b.png",
+              "weight": 2,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.55
             }
           ]
         },
         {
           "tier": "prop",
-          "density": 0.52,
-          "clearance_tiles": 2.2,
-          "cell_step_tiles": 5,
-          "cluster_strength": 0.32,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 705,
+          "density": 0.54,
+          "clearance_tiles": 2.1,
+          "cell_step_tiles": 4,
+          "cluster_strength": 0.72,
+          "cluster_scale_tiles": 15.0,
+          "cluster_seed_offset": 701,
           "rotatable": true,
-          "tint_variation": 0.11,
-          "shadow_alpha": 0.54,
+          "tint_variation": 0.22,
+          "shadow_alpha": 0.7,
           "shadow_offset_tiles": [
-            0.2,
-            0.26
+            0.25,
+            0.32
           ],
-          "shadow_scale": 1.05,
+          "shadow_scale": 1.12,
           "sprites": [
             {
               "texture": "terrain/clutter/prop_boulder_stepped_mossy_b.png",
-              "weight": 5,
+              "weight": 4,
               "min_size_tiles": 1.8,
               "max_size_tiles": 3.1
             },
@@ -173,38 +220,50 @@
               "max_size_tiles": 2.4
             },
             {
+              "texture": "terrain/clutter/prop_boulder_mossy_round.png",
+              "weight": 3,
+              "min_size_tiles": 1.35,
+              "max_size_tiles": 2.25
+            },
+            {
               "texture": "terrain/clutter/prop_stones_mossy_cluster.png",
-              "weight": 4,
+              "weight": 5,
               "min_size_tiles": 1.2,
-              "max_size_tiles": 2.0
+              "max_size_tiles": 2.05
+            },
+            {
+              "texture": "terrain/clutter/prop_log_mossy_fallen_a.png",
+              "weight": 3,
+              "min_size_tiles": 1.9,
+              "max_size_tiles": 3.3
             },
             {
               "texture": "terrain/clutter/prop_stump_cut_wood.png",
               "weight": 2,
-              "min_size_tiles": 1.2,
-              "max_size_tiles": 1.7
+              "min_size_tiles": 1.15,
+              "max_size_tiles": 1.65
             }
           ]
         },
         {
           "tier": "canopy",
-          "density": 0.62,
+          "density": 0.72,
           "clearance_tiles": 2.9,
-          "cell_step_tiles": 8,
+          "cell_step_tiles": 6,
           "follows_foliage": true,
-          "foliage_floor": 0.4,
-          "cluster_strength": 0.24,
-          "cluster_scale_tiles": 20.0,
+          "foliage_floor": 0.56,
+          "cluster_strength": 0.58,
+          "cluster_scale_tiles": 15.0,
           "cluster_seed_offset": 701,
           "rotatable": true,
           "allow_flip_y": true,
-          "tint_variation": 0.14,
-          "shadow_alpha": 0.6,
+          "tint_variation": 0.24,
+          "shadow_alpha": 0.76,
           "shadow_offset_tiles": [
-            0.26,
-            0.33
+            0.32,
+            0.4
           ],
-          "shadow_scale": 1.06,
+          "shadow_scale": 1.14,
           "sprites": [
             {
               "texture": "terrain/clutter/canopy_oak_crown_a.png",
@@ -229,6 +288,12 @@
               "weight": 3,
               "min_size_tiles": 3.1,
               "max_size_tiles": 4.7
+            },
+            {
+              "texture": "terrain/clutter/canopy_broadleaf_crown_a.png",
+              "weight": 2,
+              "min_size_tiles": 3.1,
+              "max_size_tiles": 4.8
             }
           ]
         }
@@ -238,112 +303,141 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.68,
-          "cluster_strength": 0.65,
-          "cluster_scale_tiles": 14.0,
+          "density": 0.9,
+          "cluster_strength": 0.44,
+          "cluster_scale_tiles": 15.0,
           "cluster_seed_offset": 701,
           "rotatable": true,
-          "tint_variation": 0.12,
-          "shadow_alpha": 0.2,
-          "shadow_offset_tiles": [
-            0.07,
-            0.09
-          ],
-          "sprites": [
-            {
-              "texture": "terrain/clutter/grassclump_a.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grassclump_c.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grassclump_g.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grass_patch5_blu.png",
-              "weight": 4,
-              "min_size_tiles": 0.48,
-              "max_size_tiles": 0.88
-            },
-            {
-              "texture": "terrain/clutter/dense_clover_patch_plant.png",
-              "weight": 6,
-              "min_size_tiles": 0.48,
-              "max_size_tiles": 0.86
-            },
-            {
-              "texture": "terrain/clutter/decal_clover_lush_a.png",
-              "weight": 6,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.84
-            },
-            {
-              "texture": "terrain/clutter/decal_moss_pillow_cluster.png",
-              "weight": 2,
-              "min_size_tiles": 0.52,
-              "max_size_tiles": 0.96
-            },
-            {
-              "texture": "terrain/clutter/decal_wildflowers_forgetmenot.png",
-              "weight": 5,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8
-            },
-            {
-              "texture": "terrain/clutter/wasurenagusa_blu.png",
-              "weight": 4,
-              "min_size_tiles": 0.45,
-              "max_size_tiles": 0.74
-            },
-            {
-              "texture": "terrain/clutter/white_aa_a.png",
-              "weight": 4,
-              "min_size_tiles": 0.45,
-              "max_size_tiles": 0.74,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/zinnia_gold_small_b.png",
-              "weight": 4,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.72
-            },
-            {
-              "texture": "terrain/clutter/zinnia_purple_small_b.png",
-              "weight": 4,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.72
-            }
-          ]
-        },
-        {
-          "tier": "understory",
-          "density": 0.44,
-          "clearance_tiles": 1.45,
-          "cell_step_tiles": 4,
-          "cluster_strength": 0.58,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 701,
-          "rotatable": true,
-          "tint_variation": 0.14,
+          "tint_variation": 0.28,
           "shadow_alpha": 0.44,
           "shadow_offset_tiles": [
             0.16,
             0.21
           ],
-          "shadow_scale": 1.04,
+          "shadow_scale": 1.06,
+          "sprites": [
+            {
+              "texture": "terrain/clutter/grassclump_a.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grassclump_c.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grassclump_g.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grass_patch5_blu.png",
+              "weight": 4,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.04
+            },
+            {
+              "texture": "terrain/clutter/dense_clover_patch_plant.png",
+              "weight": 6,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.05
+            },
+            {
+              "texture": "terrain/clutter/decal_clover_lush_a.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 1.02
+            },
+            {
+              "texture": "terrain/clutter/decal_moss_pillow_cluster.png",
+              "weight": 4,
+              "min_size_tiles": 0.64,
+              "max_size_tiles": 1.15
+            },
+            {
+              "texture": "terrain/clutter/decal_moss_patch_a.png",
+              "weight": 3,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.1
+            }
+          ]
+        },
+        {
+          "tier": "decal",
+          "density": 0.62,
+          "cluster_strength": 0.64,
+          "cluster_scale_tiles": 13.0,
+          "cluster_seed_offset": 703,
+          "rotatable": true,
+          "tint_variation": 0.26,
+          "shadow_alpha": 0.4,
+          "shadow_offset_tiles": [
+            0.13,
+            0.17
+          ],
+          "sprites": [
+            {
+              "texture": "terrain/clutter/decal_wildflowers_forgetmenot.png",
+              "weight": 5,
+              "min_size_tiles": 0.56,
+              "max_size_tiles": 0.96
+            },
+            {
+              "texture": "terrain/clutter/wasurenagusa_blu.png",
+              "weight": 4,
+              "min_size_tiles": 0.52,
+              "max_size_tiles": 0.88
+            },
+            {
+              "texture": "terrain/clutter/white_aa_a.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/zinnia_gold_small_b.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98
+            },
+            {
+              "texture": "terrain/clutter/zinnia_purple_small_b.png",
+              "weight": 4,
+              "min_size_tiles": 0.5,
+              "max_size_tiles": 0.84
+            },
+            {
+              "texture": "terrain/clutter/red_flower_jhd_c.png",
+              "weight": 2,
+              "min_size_tiles": 0.42,
+              "max_size_tiles": 0.68
+            }
+          ]
+        },
+        {
+          "tier": "understory",
+          "density": 0.46,
+          "clearance_tiles": 1.35,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.86,
+          "cluster_scale_tiles": 15.0,
+          "cluster_seed_offset": 701,
+          "rotatable": true,
+          "tint_variation": 0.26,
+          "shadow_alpha": 0.62,
+          "shadow_offset_tiles": [
+            0.2,
+            0.26
+          ],
+          "shadow_scale": 1.1,
           "sprites": [
             {
               "texture": "terrain/clutter/understory_shrub_woodland_a.png",
@@ -364,45 +458,57 @@
               "max_size_tiles": 1.55
             },
             {
+              "texture": "terrain/clutter/understory_shrub_berry_flower.png",
+              "weight": 3,
+              "min_size_tiles": 0.8,
+              "max_size_tiles": 1.28
+            },
+            {
               "texture": "terrain/clutter/understory_fern_lush_b.png",
-              "weight": 2,
+              "weight": 3,
               "min_size_tiles": 0.95,
-              "max_size_tiles": 1.65
+              "max_size_tiles": 1.68
             },
             {
               "texture": "terrain/clutter/understory_fern_fronds_a.png",
-              "weight": 1,
+              "weight": 3,
               "min_size_tiles": 1.0,
-              "max_size_tiles": 1.75
+              "max_size_tiles": 1.72
             },
             {
-              "texture": "terrain/clutter/understory_shrub_berry_flower.png",
-              "weight": 1,
-              "min_size_tiles": 0.56,
-              "max_size_tiles": 0.82
+              "texture": "terrain/clutter/understory_fern_spread_c.png",
+              "weight": 2,
+              "min_size_tiles": 0.92,
+              "max_size_tiles": 1.6
+            },
+            {
+              "texture": "terrain/clutter/understory_bracken_bed_b.png",
+              "weight": 2,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.55
             }
           ]
         },
         {
           "tier": "prop",
-          "density": 0.52,
-          "clearance_tiles": 2.2,
-          "cell_step_tiles": 5,
-          "cluster_strength": 0.32,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 705,
+          "density": 0.54,
+          "clearance_tiles": 2.1,
+          "cell_step_tiles": 4,
+          "cluster_strength": 0.72,
+          "cluster_scale_tiles": 15.0,
+          "cluster_seed_offset": 701,
           "rotatable": true,
-          "tint_variation": 0.11,
-          "shadow_alpha": 0.54,
+          "tint_variation": 0.22,
+          "shadow_alpha": 0.7,
           "shadow_offset_tiles": [
-            0.2,
-            0.26
+            0.25,
+            0.32
           ],
-          "shadow_scale": 1.05,
+          "shadow_scale": 1.12,
           "sprites": [
             {
               "texture": "terrain/clutter/prop_boulder_stepped_mossy_b.png",
-              "weight": 5,
+              "weight": 4,
               "min_size_tiles": 1.8,
               "max_size_tiles": 3.1
             },
@@ -413,38 +519,50 @@
               "max_size_tiles": 2.4
             },
             {
+              "texture": "terrain/clutter/prop_boulder_mossy_round.png",
+              "weight": 3,
+              "min_size_tiles": 1.35,
+              "max_size_tiles": 2.25
+            },
+            {
               "texture": "terrain/clutter/prop_stones_mossy_cluster.png",
-              "weight": 4,
+              "weight": 5,
               "min_size_tiles": 1.2,
-              "max_size_tiles": 2.0
+              "max_size_tiles": 2.05
+            },
+            {
+              "texture": "terrain/clutter/prop_log_mossy_fallen_a.png",
+              "weight": 3,
+              "min_size_tiles": 1.9,
+              "max_size_tiles": 3.3
             },
             {
               "texture": "terrain/clutter/prop_stump_cut_wood.png",
               "weight": 2,
-              "min_size_tiles": 1.2,
-              "max_size_tiles": 1.7
+              "min_size_tiles": 1.15,
+              "max_size_tiles": 1.65
             }
           ]
         },
         {
           "tier": "canopy",
-          "density": 0.62,
+          "density": 0.72,
           "clearance_tiles": 2.9,
-          "cell_step_tiles": 8,
+          "cell_step_tiles": 6,
           "follows_foliage": true,
-          "foliage_floor": 0.4,
-          "cluster_strength": 0.24,
-          "cluster_scale_tiles": 20.0,
+          "foliage_floor": 0.56,
+          "cluster_strength": 0.58,
+          "cluster_scale_tiles": 15.0,
           "cluster_seed_offset": 701,
           "rotatable": true,
           "allow_flip_y": true,
-          "tint_variation": 0.14,
-          "shadow_alpha": 0.6,
+          "tint_variation": 0.24,
+          "shadow_alpha": 0.76,
           "shadow_offset_tiles": [
-            0.26,
-            0.33
+            0.32,
+            0.4
           ],
-          "shadow_scale": 1.06,
+          "shadow_scale": 1.14,
           "sprites": [
             {
               "texture": "terrain/clutter/canopy_oak_crown_a.png",
@@ -469,6 +587,12 @@
               "weight": 3,
               "min_size_tiles": 3.1,
               "max_size_tiles": 4.7
+            },
+            {
+              "texture": "terrain/clutter/canopy_broadleaf_crown_a.png",
+              "weight": 2,
+              "min_size_tiles": 3.1,
+              "max_size_tiles": 4.8
             }
           ]
         }
@@ -478,112 +602,141 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.68,
-          "cluster_strength": 0.65,
-          "cluster_scale_tiles": 14.0,
+          "density": 0.9,
+          "cluster_strength": 0.44,
+          "cluster_scale_tiles": 15.0,
           "cluster_seed_offset": 701,
           "rotatable": true,
-          "tint_variation": 0.12,
-          "shadow_alpha": 0.2,
-          "shadow_offset_tiles": [
-            0.07,
-            0.09
-          ],
-          "sprites": [
-            {
-              "texture": "terrain/clutter/grassclump_a.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grassclump_c.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grassclump_g.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grass_patch5_blu.png",
-              "weight": 4,
-              "min_size_tiles": 0.48,
-              "max_size_tiles": 0.88
-            },
-            {
-              "texture": "terrain/clutter/dense_clover_patch_plant.png",
-              "weight": 4,
-              "min_size_tiles": 0.48,
-              "max_size_tiles": 0.86
-            },
-            {
-              "texture": "terrain/clutter/decal_clover_lush_a.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.84
-            },
-            {
-              "texture": "terrain/clutter/decal_moss_pillow_cluster.png",
-              "weight": 2,
-              "min_size_tiles": 0.52,
-              "max_size_tiles": 0.96
-            },
-            {
-              "texture": "terrain/clutter/decal_wildflowers_forgetmenot.png",
-              "weight": 5,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8
-            },
-            {
-              "texture": "terrain/clutter/wasurenagusa_blu.png",
-              "weight": 4,
-              "min_size_tiles": 0.45,
-              "max_size_tiles": 0.74
-            },
-            {
-              "texture": "terrain/clutter/white_aa_a.png",
-              "weight": 4,
-              "min_size_tiles": 0.45,
-              "max_size_tiles": 0.74,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/zinnia_gold_small_b.png",
-              "weight": 4,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.72
-            },
-            {
-              "texture": "terrain/clutter/zinnia_purple_small_b.png",
-              "weight": 4,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.72
-            }
-          ]
-        },
-        {
-          "tier": "understory",
-          "density": 0.44,
-          "clearance_tiles": 1.45,
-          "cell_step_tiles": 4,
-          "cluster_strength": 0.58,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 701,
-          "rotatable": true,
-          "tint_variation": 0.14,
+          "tint_variation": 0.28,
           "shadow_alpha": 0.44,
           "shadow_offset_tiles": [
             0.16,
             0.21
           ],
-          "shadow_scale": 1.04,
+          "shadow_scale": 1.06,
+          "sprites": [
+            {
+              "texture": "terrain/clutter/grassclump_a.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grassclump_c.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grassclump_g.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grass_patch5_blu.png",
+              "weight": 4,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.04
+            },
+            {
+              "texture": "terrain/clutter/dense_clover_patch_plant.png",
+              "weight": 4,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.05
+            },
+            {
+              "texture": "terrain/clutter/decal_clover_lush_a.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 1.02
+            },
+            {
+              "texture": "terrain/clutter/decal_moss_pillow_cluster.png",
+              "weight": 4,
+              "min_size_tiles": 0.64,
+              "max_size_tiles": 1.15
+            },
+            {
+              "texture": "terrain/clutter/decal_moss_patch_a.png",
+              "weight": 3,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.1
+            }
+          ]
+        },
+        {
+          "tier": "decal",
+          "density": 0.62,
+          "cluster_strength": 0.64,
+          "cluster_scale_tiles": 13.0,
+          "cluster_seed_offset": 703,
+          "rotatable": true,
+          "tint_variation": 0.26,
+          "shadow_alpha": 0.4,
+          "shadow_offset_tiles": [
+            0.13,
+            0.17
+          ],
+          "sprites": [
+            {
+              "texture": "terrain/clutter/decal_wildflowers_forgetmenot.png",
+              "weight": 5,
+              "min_size_tiles": 0.56,
+              "max_size_tiles": 0.96
+            },
+            {
+              "texture": "terrain/clutter/wasurenagusa_blu.png",
+              "weight": 4,
+              "min_size_tiles": 0.52,
+              "max_size_tiles": 0.88
+            },
+            {
+              "texture": "terrain/clutter/white_aa_a.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/zinnia_gold_small_b.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98
+            },
+            {
+              "texture": "terrain/clutter/zinnia_purple_small_b.png",
+              "weight": 4,
+              "min_size_tiles": 0.5,
+              "max_size_tiles": 0.84
+            },
+            {
+              "texture": "terrain/clutter/red_flower_jhd_c.png",
+              "weight": 2,
+              "min_size_tiles": 0.42,
+              "max_size_tiles": 0.68
+            }
+          ]
+        },
+        {
+          "tier": "understory",
+          "density": 0.46,
+          "clearance_tiles": 1.35,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.86,
+          "cluster_scale_tiles": 15.0,
+          "cluster_seed_offset": 701,
+          "rotatable": true,
+          "tint_variation": 0.26,
+          "shadow_alpha": 0.62,
+          "shadow_offset_tiles": [
+            0.2,
+            0.26
+          ],
+          "shadow_scale": 1.1,
           "sprites": [
             {
               "texture": "terrain/clutter/understory_shrub_woodland_a.png",
@@ -604,39 +757,57 @@
               "max_size_tiles": 1.55
             },
             {
-              "texture": "terrain/clutter/understory_fern_lush_b.png",
+              "texture": "terrain/clutter/understory_shrub_berry_flower.png",
               "weight": 2,
+              "min_size_tiles": 0.8,
+              "max_size_tiles": 1.28
+            },
+            {
+              "texture": "terrain/clutter/understory_fern_lush_b.png",
+              "weight": 3,
               "min_size_tiles": 0.95,
-              "max_size_tiles": 1.65
+              "max_size_tiles": 1.68
             },
             {
               "texture": "terrain/clutter/understory_fern_fronds_a.png",
-              "weight": 1,
+              "weight": 3,
               "min_size_tiles": 1.0,
-              "max_size_tiles": 1.75
+              "max_size_tiles": 1.72
+            },
+            {
+              "texture": "terrain/clutter/understory_fern_spread_c.png",
+              "weight": 2,
+              "min_size_tiles": 0.92,
+              "max_size_tiles": 1.6
+            },
+            {
+              "texture": "terrain/clutter/understory_bracken_bed_b.png",
+              "weight": 2,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.55
             }
           ]
         },
         {
           "tier": "prop",
-          "density": 0.52,
-          "clearance_tiles": 2.2,
-          "cell_step_tiles": 5,
-          "cluster_strength": 0.32,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 705,
+          "density": 0.54,
+          "clearance_tiles": 2.1,
+          "cell_step_tiles": 4,
+          "cluster_strength": 0.72,
+          "cluster_scale_tiles": 15.0,
+          "cluster_seed_offset": 701,
           "rotatable": true,
-          "tint_variation": 0.11,
-          "shadow_alpha": 0.54,
+          "tint_variation": 0.22,
+          "shadow_alpha": 0.7,
           "shadow_offset_tiles": [
-            0.2,
-            0.26
+            0.25,
+            0.32
           ],
-          "shadow_scale": 1.05,
+          "shadow_scale": 1.12,
           "sprites": [
             {
               "texture": "terrain/clutter/prop_boulder_stepped_mossy_b.png",
-              "weight": 5,
+              "weight": 4,
               "min_size_tiles": 1.8,
               "max_size_tiles": 3.1
             },
@@ -647,38 +818,50 @@
               "max_size_tiles": 2.4
             },
             {
+              "texture": "terrain/clutter/prop_boulder_mossy_round.png",
+              "weight": 3,
+              "min_size_tiles": 1.35,
+              "max_size_tiles": 2.25
+            },
+            {
               "texture": "terrain/clutter/prop_stones_mossy_cluster.png",
-              "weight": 4,
+              "weight": 5,
               "min_size_tiles": 1.2,
-              "max_size_tiles": 2.0
+              "max_size_tiles": 2.05
+            },
+            {
+              "texture": "terrain/clutter/prop_log_mossy_fallen_a.png",
+              "weight": 3,
+              "min_size_tiles": 1.9,
+              "max_size_tiles": 3.3
             },
             {
               "texture": "terrain/clutter/prop_stump_cut_wood.png",
               "weight": 2,
-              "min_size_tiles": 1.2,
-              "max_size_tiles": 1.7
+              "min_size_tiles": 1.15,
+              "max_size_tiles": 1.65
             }
           ]
         },
         {
           "tier": "canopy",
-          "density": 0.62,
+          "density": 0.72,
           "clearance_tiles": 2.9,
-          "cell_step_tiles": 8,
+          "cell_step_tiles": 6,
           "follows_foliage": true,
-          "foliage_floor": 0.4,
-          "cluster_strength": 0.24,
-          "cluster_scale_tiles": 20.0,
+          "foliage_floor": 0.56,
+          "cluster_strength": 0.58,
+          "cluster_scale_tiles": 15.0,
           "cluster_seed_offset": 701,
           "rotatable": true,
           "allow_flip_y": true,
-          "tint_variation": 0.14,
-          "shadow_alpha": 0.6,
+          "tint_variation": 0.24,
+          "shadow_alpha": 0.76,
           "shadow_offset_tiles": [
-            0.26,
-            0.33
+            0.32,
+            0.4
           ],
-          "shadow_scale": 1.06,
+          "shadow_scale": 1.14,
           "sprites": [
             {
               "texture": "terrain/clutter/canopy_oak_crown_a.png",
@@ -703,6 +886,12 @@
               "weight": 3,
               "min_size_tiles": 3.1,
               "max_size_tiles": 4.7
+            },
+            {
+              "texture": "terrain/clutter/canopy_broadleaf_crown_a.png",
+              "weight": 2,
+              "min_size_tiles": 3.1,
+              "max_size_tiles": 4.8
             }
           ]
         }
@@ -712,112 +901,141 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.58,
-          "cluster_strength": 0.65,
-          "cluster_scale_tiles": 14.0,
+          "density": 0.86,
+          "cluster_strength": 0.44,
+          "cluster_scale_tiles": 15.0,
           "cluster_seed_offset": 701,
           "rotatable": true,
-          "tint_variation": 0.12,
-          "shadow_alpha": 0.2,
-          "shadow_offset_tiles": [
-            0.07,
-            0.09
-          ],
-          "sprites": [
-            {
-              "texture": "terrain/clutter/grassclump_a.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grassclump_c.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grassclump_g.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/grass_patch5_blu.png",
-              "weight": 4,
-              "min_size_tiles": 0.48,
-              "max_size_tiles": 0.88
-            },
-            {
-              "texture": "terrain/clutter/dense_clover_patch_plant.png",
-              "weight": 4,
-              "min_size_tiles": 0.48,
-              "max_size_tiles": 0.86
-            },
-            {
-              "texture": "terrain/clutter/decal_clover_lush_a.png",
-              "weight": 4,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.84
-            },
-            {
-              "texture": "terrain/clutter/decal_moss_pillow_cluster.png",
-              "weight": 2,
-              "min_size_tiles": 0.52,
-              "max_size_tiles": 0.96
-            },
-            {
-              "texture": "terrain/clutter/decal_wildflowers_forgetmenot.png",
-              "weight": 3,
-              "min_size_tiles": 0.46,
-              "max_size_tiles": 0.8
-            },
-            {
-              "texture": "terrain/clutter/wasurenagusa_blu.png",
-              "weight": 2,
-              "min_size_tiles": 0.45,
-              "max_size_tiles": 0.74
-            },
-            {
-              "texture": "terrain/clutter/white_aa_a.png",
-              "weight": 2,
-              "min_size_tiles": 0.45,
-              "max_size_tiles": 0.74,
-              "rotatable": false
-            },
-            {
-              "texture": "terrain/clutter/zinnia_gold_small_b.png",
-              "weight": 2,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.72
-            },
-            {
-              "texture": "terrain/clutter/zinnia_purple_small_b.png",
-              "weight": 2,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.72
-            }
-          ]
-        },
-        {
-          "tier": "understory",
-          "density": 0.52,
-          "clearance_tiles": 1.45,
-          "cell_step_tiles": 3,
-          "cluster_strength": 0.58,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 701,
-          "rotatable": true,
-          "tint_variation": 0.14,
+          "tint_variation": 0.28,
           "shadow_alpha": 0.44,
           "shadow_offset_tiles": [
             0.16,
             0.21
           ],
-          "shadow_scale": 1.04,
+          "shadow_scale": 1.06,
+          "sprites": [
+            {
+              "texture": "terrain/clutter/grassclump_a.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grassclump_c.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grassclump_g.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grass_patch5_blu.png",
+              "weight": 4,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.04
+            },
+            {
+              "texture": "terrain/clutter/dense_clover_patch_plant.png",
+              "weight": 4,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.05
+            },
+            {
+              "texture": "terrain/clutter/decal_clover_lush_a.png",
+              "weight": 4,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 1.02
+            },
+            {
+              "texture": "terrain/clutter/decal_moss_pillow_cluster.png",
+              "weight": 4,
+              "min_size_tiles": 0.64,
+              "max_size_tiles": 1.15
+            },
+            {
+              "texture": "terrain/clutter/decal_moss_patch_a.png",
+              "weight": 3,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.1
+            }
+          ]
+        },
+        {
+          "tier": "decal",
+          "density": 0.46,
+          "cluster_strength": 0.64,
+          "cluster_scale_tiles": 13.0,
+          "cluster_seed_offset": 703,
+          "rotatable": true,
+          "tint_variation": 0.26,
+          "shadow_alpha": 0.4,
+          "shadow_offset_tiles": [
+            0.13,
+            0.17
+          ],
+          "sprites": [
+            {
+              "texture": "terrain/clutter/decal_wildflowers_forgetmenot.png",
+              "weight": 5,
+              "min_size_tiles": 0.56,
+              "max_size_tiles": 0.96
+            },
+            {
+              "texture": "terrain/clutter/wasurenagusa_blu.png",
+              "weight": 4,
+              "min_size_tiles": 0.52,
+              "max_size_tiles": 0.88
+            },
+            {
+              "texture": "terrain/clutter/white_aa_a.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/zinnia_gold_small_b.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 0.98
+            },
+            {
+              "texture": "terrain/clutter/zinnia_purple_small_b.png",
+              "weight": 4,
+              "min_size_tiles": 0.5,
+              "max_size_tiles": 0.84
+            },
+            {
+              "texture": "terrain/clutter/red_flower_jhd_c.png",
+              "weight": 2,
+              "min_size_tiles": 0.42,
+              "max_size_tiles": 0.68
+            }
+          ]
+        },
+        {
+          "tier": "understory",
+          "density": 0.5,
+          "clearance_tiles": 1.35,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.86,
+          "cluster_scale_tiles": 15.0,
+          "cluster_seed_offset": 701,
+          "rotatable": true,
+          "tint_variation": 0.26,
+          "shadow_alpha": 0.62,
+          "shadow_offset_tiles": [
+            0.2,
+            0.26
+          ],
+          "shadow_scale": 1.1,
           "sprites": [
             {
               "texture": "terrain/clutter/understory_shrub_woodland_a.png",
@@ -838,39 +1056,57 @@
               "max_size_tiles": 1.55
             },
             {
+              "texture": "terrain/clutter/understory_shrub_berry_flower.png",
+              "weight": 2,
+              "min_size_tiles": 0.8,
+              "max_size_tiles": 1.28
+            },
+            {
               "texture": "terrain/clutter/understory_fern_lush_b.png",
-              "weight": 5,
+              "weight": 3,
               "min_size_tiles": 0.95,
-              "max_size_tiles": 1.65
+              "max_size_tiles": 1.68
             },
             {
               "texture": "terrain/clutter/understory_fern_fronds_a.png",
-              "weight": 4,
+              "weight": 3,
               "min_size_tiles": 1.0,
-              "max_size_tiles": 1.75
+              "max_size_tiles": 1.72
+            },
+            {
+              "texture": "terrain/clutter/understory_fern_spread_c.png",
+              "weight": 2,
+              "min_size_tiles": 0.92,
+              "max_size_tiles": 1.6
+            },
+            {
+              "texture": "terrain/clutter/understory_bracken_bed_b.png",
+              "weight": 2,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.55
             }
           ]
         },
         {
           "tier": "prop",
-          "density": 0.52,
-          "clearance_tiles": 2.2,
-          "cell_step_tiles": 5,
-          "cluster_strength": 0.32,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 705,
+          "density": 0.54,
+          "clearance_tiles": 2.1,
+          "cell_step_tiles": 4,
+          "cluster_strength": 0.72,
+          "cluster_scale_tiles": 15.0,
+          "cluster_seed_offset": 701,
           "rotatable": true,
-          "tint_variation": 0.11,
-          "shadow_alpha": 0.54,
+          "tint_variation": 0.22,
+          "shadow_alpha": 0.7,
           "shadow_offset_tiles": [
-            0.2,
-            0.26
+            0.25,
+            0.32
           ],
-          "shadow_scale": 1.05,
+          "shadow_scale": 1.12,
           "sprites": [
             {
               "texture": "terrain/clutter/prop_boulder_stepped_mossy_b.png",
-              "weight": 5,
+              "weight": 4,
               "min_size_tiles": 1.8,
               "max_size_tiles": 3.1
             },
@@ -881,56 +1117,62 @@
               "max_size_tiles": 2.4
             },
             {
+              "texture": "terrain/clutter/prop_boulder_mossy_round.png",
+              "weight": 3,
+              "min_size_tiles": 1.35,
+              "max_size_tiles": 2.25
+            },
+            {
               "texture": "terrain/clutter/prop_stones_mossy_cluster.png",
-              "weight": 4,
+              "weight": 5,
               "min_size_tiles": 1.2,
-              "max_size_tiles": 2.0
+              "max_size_tiles": 2.05
+            },
+            {
+              "texture": "terrain/clutter/prop_log_mossy_fallen_a.png",
+              "weight": 4,
+              "min_size_tiles": 1.9,
+              "max_size_tiles": 3.3
             },
             {
               "texture": "terrain/clutter/prop_stump_cut_wood.png",
               "weight": 2,
-              "min_size_tiles": 1.2,
-              "max_size_tiles": 1.7
-            },
-            {
-              "texture": "terrain/clutter/prop_log_mossy_fallen_a.png",
-              "weight": 5,
-              "min_size_tiles": 2.2,
-              "max_size_tiles": 3.6
+              "min_size_tiles": 1.15,
+              "max_size_tiles": 1.65
             },
             {
               "texture": "terrain/clutter/prop_log_hollow_mossy_b.png",
-              "weight": 4,
+              "weight": 3,
               "min_size_tiles": 2.0,
               "max_size_tiles": 3.4
             },
             {
               "texture": "terrain/clutter/prop_boulder_stepped_slate_a.png",
-              "weight": 4,
-              "min_size_tiles": 2.0,
-              "max_size_tiles": 3.4
+              "weight": 3,
+              "min_size_tiles": 1.9,
+              "max_size_tiles": 3.2
             }
           ]
         },
         {
           "tier": "canopy",
-          "density": 0.64,
+          "density": 0.74,
           "clearance_tiles": 2.9,
-          "cell_step_tiles": 6,
+          "cell_step_tiles": 5,
           "follows_foliage": true,
-          "foliage_floor": 0.35,
-          "cluster_strength": 0.36,
-          "cluster_scale_tiles": 20.0,
+          "foliage_floor": 0.56,
+          "cluster_strength": 0.58,
+          "cluster_scale_tiles": 15.0,
           "cluster_seed_offset": 701,
           "rotatable": true,
           "allow_flip_y": true,
-          "tint_variation": 0.14,
-          "shadow_alpha": 0.6,
+          "tint_variation": 0.24,
+          "shadow_alpha": 0.76,
           "shadow_offset_tiles": [
-            0.26,
-            0.33
+            0.32,
+            0.4
           ],
-          "shadow_scale": 1.06,
+          "shadow_scale": 1.14,
           "sprites": [
             {
               "texture": "terrain/clutter/canopy_oak_crown_a.png",
@@ -955,6 +1197,12 @@
               "weight": 3,
               "min_size_tiles": 3.1,
               "max_size_tiles": 4.7
+            },
+            {
+              "texture": "terrain/clutter/canopy_broadleaf_crown_a.png",
+              "weight": 2,
+              "min_size_tiles": 3.1,
+              "max_size_tiles": 4.8
             }
           ]
         }
@@ -964,168 +1212,229 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.46,
-          "cluster_strength": 0.65,
-          "cluster_scale_tiles": 20.0,
-          "cluster_seed_offset": 807,
+          "density": 0.88,
+          "cluster_strength": 0.46,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.18,
-          "shadow_alpha": 0.2,
+          "tint_variation": 0.29,
+          "shadow_alpha": 0.44,
           "shadow_offset_tiles": [
-            0.07,
-            0.09
+            0.16,
+            0.21
           ],
+          "shadow_scale": 1.06,
           "sprites": [
             {
               "texture": "terrain/clutter/grassclump_a.png",
               "weight": 5,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.78,
+              "min_size_tiles": 0.54,
+              "max_size_tiles": 0.95,
               "rotatable": false
             },
             {
               "texture": "terrain/clutter/grassclump_c.png",
               "weight": 5,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.78,
+              "min_size_tiles": 0.54,
+              "max_size_tiles": 0.95,
               "rotatable": false
             },
             {
               "texture": "terrain/clutter/grassclump_g.png",
               "weight": 5,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.78,
+              "min_size_tiles": 0.54,
+              "max_size_tiles": 0.95,
               "rotatable": false
             },
             {
               "texture": "terrain/clutter/stones_dotw_tan_gt_lrk.png",
-              "weight": 5,
-              "min_size_tiles": 0.42,
-              "max_size_tiles": 0.78
+              "weight": 7,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 1.05
+            },
+            {
+              "texture": "terrain/clutter/random_stones03.png",
+              "weight": 7,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 1.05
             },
             {
               "texture": "terrain/clutter/zinnia_gold_small_b.png",
-              "weight": 2,
-              "min_size_tiles": 0.34,
-              "max_size_tiles": 0.5
+              "weight": 4,
+              "min_size_tiles": 0.48,
+              "max_size_tiles": 0.82
+            }
+          ]
+        },
+        {
+          "tier": "decal",
+          "density": 0.46,
+          "cluster_strength": 0.64,
+          "cluster_scale_tiles": 13.0,
+          "cluster_seed_offset": 803,
+          "rotatable": true,
+          "tint_variation": 0.28,
+          "shadow_alpha": 0.4,
+          "shadow_offset_tiles": [
+            0.14,
+            0.18
+          ],
+          "sprites": [
+            {
+              "texture": "terrain/clutter/stones_dotw_tan_gt_lrk.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 1.04
+            },
+            {
+              "texture": "terrain/clutter/random_stones03.png",
+              "weight": 5,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.06
+            },
+            {
+              "texture": "terrain/clutter/zinnia_gold_small_b.png",
+              "weight": 4,
+              "min_size_tiles": 0.52,
+              "max_size_tiles": 0.88
+            },
+            {
+              "texture": "terrain/clutter/white_aa_a.png",
+              "weight": 3,
+              "min_size_tiles": 0.5,
+              "max_size_tiles": 0.84,
+              "rotatable": false
             }
           ]
         },
         {
           "tier": "understory",
           "density": 0.56,
-          "clearance_tiles": 1.45,
-          "cell_step_tiles": 3,
-          "cluster_strength": 0.55,
-          "cluster_scale_tiles": 20.0,
-          "cluster_seed_offset": 807,
+          "clearance_tiles": 1.35,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.72,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.15,
-          "shadow_alpha": 0.42,
+          "tint_variation": 0.27,
+          "shadow_alpha": 0.6,
           "shadow_offset_tiles": [
-            0.15,
-            0.2
+            0.2,
+            0.26
           ],
-          "shadow_scale": 1.04,
+          "shadow_scale": 1.08,
           "sprites": [
             {
               "texture": "terrain/clutter/understory_scrub_dry_a.png",
-              "weight": 6,
-              "min_size_tiles": 0.9,
-              "max_size_tiles": 1.65
+              "weight": 7,
+              "min_size_tiles": 0.95,
+              "max_size_tiles": 1.78
             },
             {
               "texture": "terrain/clutter/understory_dune_grass_a.png",
-              "weight": 4,
+              "weight": 5,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.68
+            },
+            {
+              "texture": "terrain/clutter/understory_shrub_woodland_c.png",
+              "weight": 2,
               "min_size_tiles": 0.85,
-              "max_size_tiles": 1.55
+              "max_size_tiles": 1.45,
+              "tint_variation": 0.24
             },
             {
               "texture": "terrain/clutter/understory_agave_spiky.png",
               "weight": 2,
               "min_size_tiles": 0.85,
-              "max_size_tiles": 1.5
+              "max_size_tiles": 1.52
             }
           ]
         },
         {
           "tier": "prop",
-          "density": 0.56,
-          "clearance_tiles": 2.2,
-          "cell_step_tiles": 5,
-          "cluster_strength": 0.3,
-          "cluster_scale_tiles": 20.0,
-          "cluster_seed_offset": 807,
+          "density": 0.62,
+          "clearance_tiles": 2.1,
+          "cell_step_tiles": 4,
+          "cluster_strength": 0.68,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.12,
-          "shadow_alpha": 0.54,
+          "tint_variation": 0.24,
+          "shadow_alpha": 0.68,
           "shadow_offset_tiles": [
-            0.21,
-            0.27
+            0.25,
+            0.32
           ],
-          "shadow_scale": 1.05,
+          "shadow_scale": 1.1,
           "sprites": [
             {
               "texture": "terrain/clutter/prop_boulder_crag_warm.png",
-              "weight": 6,
-              "min_size_tiles": 1.7,
-              "max_size_tiles": 3.0
+              "weight": 5,
+              "min_size_tiles": 1.75,
+              "max_size_tiles": 3.05
             },
             {
               "texture": "terrain/clutter/prop_boulder_sandstone_crag_b.png",
               "weight": 4,
-              "min_size_tiles": 1.4,
-              "max_size_tiles": 2.4
+              "min_size_tiles": 1.45,
+              "max_size_tiles": 2.5
             },
             {
               "texture": "terrain/clutter/prop_stones_cairn_pile.png",
-              "weight": 3,
+              "weight": 4,
               "min_size_tiles": 1.2,
-              "max_size_tiles": 1.9
+              "max_size_tiles": 1.95
             },
             {
               "texture": "terrain/clutter/prop_log_deadwood.png",
-              "weight": 2,
-              "min_size_tiles": 1.8,
-              "max_size_tiles": 3.0
+              "weight": 4,
+              "min_size_tiles": 1.85,
+              "max_size_tiles": 3.15
             }
           ]
         },
         {
           "tier": "canopy",
-          "density": 0.6,
+          "density": 0.68,
           "clearance_tiles": 2.9,
-          "cell_step_tiles": 7,
-          "cluster_strength": 0.28,
-          "cluster_scale_tiles": 20.0,
+          "cell_step_tiles": 6,
+          "cluster_strength": 0.54,
+          "cluster_scale_tiles": 15.5,
           "cluster_seed_offset": 801,
           "rotatable": true,
           "allow_flip_y": true,
-          "tint_variation": 0.14,
-          "shadow_alpha": 0.58,
+          "tint_variation": 0.24,
+          "shadow_alpha": 0.72,
           "shadow_offset_tiles": [
-            0.25,
-            0.32
+            0.3,
+            0.38
           ],
-          "shadow_scale": 1.06,
+          "shadow_scale": 1.12,
           "sprites": [
             {
               "texture": "terrain/clutter/canopy_savanna_acacia.png",
               "weight": 6,
-              "min_size_tiles": 3.3,
-              "max_size_tiles": 5.1
+              "min_size_tiles": 3.4,
+              "max_size_tiles": 5.2
             },
             {
               "texture": "terrain/clutter/canopy_savanna_scrub_a.png",
               "weight": 4,
-              "min_size_tiles": 2.6,
-              "max_size_tiles": 4.1
+              "min_size_tiles": 2.7,
+              "max_size_tiles": 4.2
             },
             {
               "texture": "terrain/clutter/canopy_deadwood_snag_a.png",
               "weight": 2,
               "min_size_tiles": 2.5,
               "max_size_tiles": 3.9
+            },
+            {
+              "texture": "terrain/clutter/canopy_deadwood_snag_b.png",
+              "weight": 2,
+              "min_size_tiles": 2.4,
+              "max_size_tiles": 3.8
             }
           ]
         }
@@ -1135,168 +1444,229 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.46,
-          "cluster_strength": 0.65,
-          "cluster_scale_tiles": 20.0,
-          "cluster_seed_offset": 807,
+          "density": 0.88,
+          "cluster_strength": 0.46,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.18,
-          "shadow_alpha": 0.2,
+          "tint_variation": 0.29,
+          "shadow_alpha": 0.44,
           "shadow_offset_tiles": [
-            0.07,
-            0.09
+            0.16,
+            0.21
           ],
+          "shadow_scale": 1.06,
           "sprites": [
             {
               "texture": "terrain/clutter/grassclump_a.png",
               "weight": 5,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.78,
+              "min_size_tiles": 0.54,
+              "max_size_tiles": 0.95,
               "rotatable": false
             },
             {
               "texture": "terrain/clutter/grassclump_c.png",
               "weight": 5,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.78,
+              "min_size_tiles": 0.54,
+              "max_size_tiles": 0.95,
               "rotatable": false
             },
             {
               "texture": "terrain/clutter/grassclump_g.png",
               "weight": 5,
-              "min_size_tiles": 0.44,
-              "max_size_tiles": 0.78,
+              "min_size_tiles": 0.54,
+              "max_size_tiles": 0.95,
               "rotatable": false
             },
             {
               "texture": "terrain/clutter/stones_dotw_tan_gt_lrk.png",
-              "weight": 5,
-              "min_size_tiles": 0.42,
-              "max_size_tiles": 0.78
+              "weight": 7,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 1.05
+            },
+            {
+              "texture": "terrain/clutter/random_stones03.png",
+              "weight": 7,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 1.05
             },
             {
               "texture": "terrain/clutter/zinnia_gold_small_b.png",
-              "weight": 2,
-              "min_size_tiles": 0.34,
-              "max_size_tiles": 0.5
+              "weight": 4,
+              "min_size_tiles": 0.48,
+              "max_size_tiles": 0.82
+            }
+          ]
+        },
+        {
+          "tier": "decal",
+          "density": 0.46,
+          "cluster_strength": 0.64,
+          "cluster_scale_tiles": 13.0,
+          "cluster_seed_offset": 803,
+          "rotatable": true,
+          "tint_variation": 0.28,
+          "shadow_alpha": 0.4,
+          "shadow_offset_tiles": [
+            0.14,
+            0.18
+          ],
+          "sprites": [
+            {
+              "texture": "terrain/clutter/stones_dotw_tan_gt_lrk.png",
+              "weight": 6,
+              "min_size_tiles": 0.58,
+              "max_size_tiles": 1.04
+            },
+            {
+              "texture": "terrain/clutter/random_stones03.png",
+              "weight": 5,
+              "min_size_tiles": 0.6,
+              "max_size_tiles": 1.06
+            },
+            {
+              "texture": "terrain/clutter/zinnia_gold_small_b.png",
+              "weight": 4,
+              "min_size_tiles": 0.52,
+              "max_size_tiles": 0.88
+            },
+            {
+              "texture": "terrain/clutter/white_aa_a.png",
+              "weight": 3,
+              "min_size_tiles": 0.5,
+              "max_size_tiles": 0.84,
+              "rotatable": false
             }
           ]
         },
         {
           "tier": "understory",
           "density": 0.56,
-          "clearance_tiles": 1.45,
-          "cell_step_tiles": 3,
-          "cluster_strength": 0.55,
-          "cluster_scale_tiles": 20.0,
-          "cluster_seed_offset": 807,
+          "clearance_tiles": 1.35,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.72,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.15,
-          "shadow_alpha": 0.42,
+          "tint_variation": 0.27,
+          "shadow_alpha": 0.6,
           "shadow_offset_tiles": [
-            0.15,
-            0.2
+            0.2,
+            0.26
           ],
-          "shadow_scale": 1.04,
+          "shadow_scale": 1.08,
           "sprites": [
             {
               "texture": "terrain/clutter/understory_scrub_dry_a.png",
-              "weight": 6,
-              "min_size_tiles": 0.9,
-              "max_size_tiles": 1.65
+              "weight": 7,
+              "min_size_tiles": 0.95,
+              "max_size_tiles": 1.78
             },
             {
               "texture": "terrain/clutter/understory_dune_grass_a.png",
-              "weight": 4,
+              "weight": 5,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.68
+            },
+            {
+              "texture": "terrain/clutter/understory_shrub_woodland_c.png",
+              "weight": 2,
               "min_size_tiles": 0.85,
-              "max_size_tiles": 1.55
+              "max_size_tiles": 1.45,
+              "tint_variation": 0.24
             },
             {
               "texture": "terrain/clutter/understory_agave_spiky.png",
               "weight": 2,
               "min_size_tiles": 0.85,
-              "max_size_tiles": 1.5
+              "max_size_tiles": 1.52
             }
           ]
         },
         {
           "tier": "prop",
-          "density": 0.56,
-          "clearance_tiles": 2.2,
-          "cell_step_tiles": 5,
-          "cluster_strength": 0.3,
-          "cluster_scale_tiles": 20.0,
-          "cluster_seed_offset": 807,
+          "density": 0.62,
+          "clearance_tiles": 2.1,
+          "cell_step_tiles": 4,
+          "cluster_strength": 0.68,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.12,
-          "shadow_alpha": 0.54,
+          "tint_variation": 0.24,
+          "shadow_alpha": 0.68,
           "shadow_offset_tiles": [
-            0.21,
-            0.27
+            0.25,
+            0.32
           ],
-          "shadow_scale": 1.05,
+          "shadow_scale": 1.1,
           "sprites": [
             {
               "texture": "terrain/clutter/prop_boulder_crag_warm.png",
-              "weight": 6,
-              "min_size_tiles": 1.7,
-              "max_size_tiles": 3.0
+              "weight": 5,
+              "min_size_tiles": 1.75,
+              "max_size_tiles": 3.05
             },
             {
               "texture": "terrain/clutter/prop_boulder_sandstone_crag_b.png",
               "weight": 4,
-              "min_size_tiles": 1.4,
-              "max_size_tiles": 2.4
+              "min_size_tiles": 1.45,
+              "max_size_tiles": 2.5
             },
             {
               "texture": "terrain/clutter/prop_stones_cairn_pile.png",
-              "weight": 3,
+              "weight": 4,
               "min_size_tiles": 1.2,
-              "max_size_tiles": 1.9
+              "max_size_tiles": 1.95
             },
             {
               "texture": "terrain/clutter/prop_log_deadwood.png",
-              "weight": 2,
-              "min_size_tiles": 1.8,
-              "max_size_tiles": 3.0
+              "weight": 4,
+              "min_size_tiles": 1.85,
+              "max_size_tiles": 3.15
             }
           ]
         },
         {
           "tier": "canopy",
-          "density": 0.6,
+          "density": 0.68,
           "clearance_tiles": 2.9,
-          "cell_step_tiles": 7,
-          "cluster_strength": 0.28,
-          "cluster_scale_tiles": 20.0,
+          "cell_step_tiles": 6,
+          "cluster_strength": 0.54,
+          "cluster_scale_tiles": 15.5,
           "cluster_seed_offset": 801,
           "rotatable": true,
           "allow_flip_y": true,
-          "tint_variation": 0.14,
-          "shadow_alpha": 0.58,
+          "tint_variation": 0.24,
+          "shadow_alpha": 0.72,
           "shadow_offset_tiles": [
-            0.25,
-            0.32
+            0.3,
+            0.38
           ],
-          "shadow_scale": 1.06,
+          "shadow_scale": 1.12,
           "sprites": [
             {
               "texture": "terrain/clutter/canopy_savanna_acacia.png",
               "weight": 6,
-              "min_size_tiles": 3.3,
-              "max_size_tiles": 5.1
+              "min_size_tiles": 3.4,
+              "max_size_tiles": 5.2
             },
             {
               "texture": "terrain/clutter/canopy_savanna_scrub_a.png",
               "weight": 4,
-              "min_size_tiles": 2.6,
-              "max_size_tiles": 4.1
+              "min_size_tiles": 2.7,
+              "max_size_tiles": 4.2
             },
             {
               "texture": "terrain/clutter/canopy_deadwood_snag_a.png",
               "weight": 2,
               "min_size_tiles": 2.5,
               "max_size_tiles": 3.9
+            },
+            {
+              "texture": "terrain/clutter/canopy_deadwood_snag_b.png",
+              "weight": 2,
+              "min_size_tiles": 2.4,
+              "max_size_tiles": 3.8
             }
           ]
         }
@@ -5743,35 +6113,49 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.38,
-          "cluster_strength": 0.65,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 855,
+          "density": 0.78,
+          "cluster_strength": 0.5,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.14,
-          "shadow_alpha": 0.2,
+          "tint_variation": 0.28,
+          "shadow_alpha": 0.42,
           "shadow_offset_tiles": [
-            0.07,
-            0.09
+            0.16,
+            0.21
           ],
+          "shadow_scale": 1.06,
           "sprites": [
             {
               "texture": "terrain/clutter/stones_dotw_tan_gt_lrk.png",
               "weight": 6,
-              "min_size_tiles": 0.42,
-              "max_size_tiles": 0.78
+              "min_size_tiles": 0.5,
+              "max_size_tiles": 0.94
+            },
+            {
+              "texture": "terrain/clutter/random_stones03.png",
+              "weight": 4,
+              "min_size_tiles": 0.52,
+              "max_size_tiles": 0.96
             },
             {
               "texture": "terrain/clutter/decal_pebbles_grey.png",
               "weight": 4,
-              "min_size_tiles": 0.38,
-              "max_size_tiles": 0.72
+              "min_size_tiles": 0.46,
+              "max_size_tiles": 0.86
             },
             {
               "texture": "terrain/clutter/grassclump_a.png",
               "weight": 4,
-              "min_size_tiles": 0.38,
-              "max_size_tiles": 0.68,
+              "min_size_tiles": 0.46,
+              "max_size_tiles": 0.82,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grassclump_c.png",
+              "weight": 3,
+              "min_size_tiles": 0.46,
+              "max_size_tiles": 0.82,
               "rotatable": false
             }
           ]
@@ -5779,60 +6163,74 @@
         {
           "tier": "understory",
           "density": 0.44,
-          "clearance_tiles": 1.45,
-          "cell_step_tiles": 3,
-          "cluster_strength": 0.55,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 855,
+          "clearance_tiles": 1.35,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.82,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.14,
-          "shadow_alpha": 0.38,
+          "tint_variation": 0.25,
+          "shadow_alpha": 0.58,
           "shadow_offset_tiles": [
-            0.14,
-            0.18
+            0.18,
+            0.24
           ],
+          "shadow_scale": 1.08,
           "sprites": [
             {
               "texture": "terrain/clutter/understory_scrub_dry_a.png",
-              "weight": 5,
-              "min_size_tiles": 0.85,
-              "max_size_tiles": 1.48
+              "weight": 6,
+              "min_size_tiles": 0.88,
+              "max_size_tiles": 1.56
             },
             {
               "texture": "terrain/clutter/understory_dune_grass_a.png",
-              "weight": 3,
-              "min_size_tiles": 0.8,
-              "max_size_tiles": 1.4
+              "weight": 4,
+              "min_size_tiles": 0.84,
+              "max_size_tiles": 1.48
             }
           ]
         },
         {
           "tier": "prop",
-          "density": 0.44,
-          "clearance_tiles": 2.2,
-          "cell_step_tiles": 6,
-          "cluster_strength": 0.32,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 855,
+          "density": 0.56,
+          "clearance_tiles": 2.1,
+          "cell_step_tiles": 4,
+          "cluster_strength": 0.72,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.12,
-          "shadow_alpha": 0.5,
+          "tint_variation": 0.22,
+          "shadow_alpha": 0.66,
           "shadow_offset_tiles": [
-            0.19,
-            0.24
+            0.23,
+            0.3
           ],
+          "shadow_scale": 1.1,
           "sprites": [
             {
               "texture": "terrain/clutter/prop_boulder_crag_warm.png",
               "weight": 5,
-              "min_size_tiles": 1.5,
-              "max_size_tiles": 2.6
+              "min_size_tiles": 1.55,
+              "max_size_tiles": 2.7
+            },
+            {
+              "texture": "terrain/clutter/prop_boulder_sandstone_crag_b.png",
+              "weight": 4,
+              "min_size_tiles": 1.35,
+              "max_size_tiles": 2.35
             },
             {
               "texture": "terrain/clutter/prop_stones_cairn_pile.png",
-              "weight": 5,
+              "weight": 4,
               "min_size_tiles": 1.2,
-              "max_size_tiles": 1.8
+              "max_size_tiles": 1.85
+            },
+            {
+              "texture": "terrain/clutter/prop_log_deadwood.png",
+              "weight": 3,
+              "min_size_tiles": 1.75,
+              "max_size_tiles": 2.9
             }
           ]
         }
@@ -5842,35 +6240,49 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.38,
-          "cluster_strength": 0.65,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 855,
+          "density": 0.78,
+          "cluster_strength": 0.5,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.14,
-          "shadow_alpha": 0.2,
+          "tint_variation": 0.28,
+          "shadow_alpha": 0.42,
           "shadow_offset_tiles": [
-            0.07,
-            0.09
+            0.16,
+            0.21
           ],
+          "shadow_scale": 1.06,
           "sprites": [
             {
               "texture": "terrain/clutter/stones_dotw_tan_gt_lrk.png",
               "weight": 6,
-              "min_size_tiles": 0.42,
-              "max_size_tiles": 0.78
+              "min_size_tiles": 0.5,
+              "max_size_tiles": 0.94
+            },
+            {
+              "texture": "terrain/clutter/random_stones03.png",
+              "weight": 4,
+              "min_size_tiles": 0.52,
+              "max_size_tiles": 0.96
             },
             {
               "texture": "terrain/clutter/decal_pebbles_grey.png",
               "weight": 4,
-              "min_size_tiles": 0.38,
-              "max_size_tiles": 0.72
+              "min_size_tiles": 0.46,
+              "max_size_tiles": 0.86
             },
             {
               "texture": "terrain/clutter/grassclump_a.png",
               "weight": 2,
-              "min_size_tiles": 0.38,
-              "max_size_tiles": 0.68,
+              "min_size_tiles": 0.46,
+              "max_size_tiles": 0.82,
+              "rotatable": false
+            },
+            {
+              "texture": "terrain/clutter/grassclump_c.png",
+              "weight": 1,
+              "min_size_tiles": 0.46,
+              "max_size_tiles": 0.82,
               "rotatable": false
             }
           ]
@@ -5878,60 +6290,74 @@
         {
           "tier": "understory",
           "density": 0.44,
-          "clearance_tiles": 1.45,
-          "cell_step_tiles": 3,
-          "cluster_strength": 0.55,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 855,
+          "clearance_tiles": 1.35,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.82,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.14,
-          "shadow_alpha": 0.38,
+          "tint_variation": 0.25,
+          "shadow_alpha": 0.58,
           "shadow_offset_tiles": [
-            0.14,
-            0.18
+            0.18,
+            0.24
           ],
+          "shadow_scale": 1.08,
           "sprites": [
             {
               "texture": "terrain/clutter/understory_scrub_dry_a.png",
-              "weight": 5,
-              "min_size_tiles": 0.85,
-              "max_size_tiles": 1.48
+              "weight": 6,
+              "min_size_tiles": 0.88,
+              "max_size_tiles": 1.56
             },
             {
               "texture": "terrain/clutter/understory_dune_grass_a.png",
-              "weight": 3,
-              "min_size_tiles": 0.8,
-              "max_size_tiles": 1.4
+              "weight": 4,
+              "min_size_tiles": 0.84,
+              "max_size_tiles": 1.48
             }
           ]
         },
         {
           "tier": "prop",
-          "density": 0.44,
-          "clearance_tiles": 2.2,
-          "cell_step_tiles": 6,
-          "cluster_strength": 0.32,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 855,
+          "density": 0.56,
+          "clearance_tiles": 2.1,
+          "cell_step_tiles": 4,
+          "cluster_strength": 0.72,
+          "cluster_scale_tiles": 15.5,
+          "cluster_seed_offset": 801,
           "rotatable": true,
-          "tint_variation": 0.12,
-          "shadow_alpha": 0.5,
+          "tint_variation": 0.22,
+          "shadow_alpha": 0.66,
           "shadow_offset_tiles": [
-            0.19,
-            0.24
+            0.23,
+            0.3
           ],
+          "shadow_scale": 1.1,
           "sprites": [
             {
               "texture": "terrain/clutter/prop_boulder_crag_warm.png",
               "weight": 5,
-              "min_size_tiles": 1.5,
-              "max_size_tiles": 2.6
+              "min_size_tiles": 1.55,
+              "max_size_tiles": 2.7
+            },
+            {
+              "texture": "terrain/clutter/prop_boulder_sandstone_crag_b.png",
+              "weight": 4,
+              "min_size_tiles": 1.35,
+              "max_size_tiles": 2.35
             },
             {
               "texture": "terrain/clutter/prop_stones_cairn_pile.png",
-              "weight": 5,
+              "weight": 4,
               "min_size_tiles": 1.2,
-              "max_size_tiles": 1.8
+              "max_size_tiles": 1.85
+            },
+            {
+              "texture": "terrain/clutter/prop_log_deadwood.png",
+              "weight": 3,
+              "min_size_tiles": 1.75,
+              "max_size_tiles": 2.9
             }
           ]
         }
@@ -7486,75 +7912,181 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.34,
+          "density": 0.54,
           "cell_step_tiles": 3,
-          "cluster_strength": 0.45,
-          "cluster_scale_tiles": 16.0,
-          "cluster_seed_offset": 981,
-          "rotatable": true,
-          "tint_variation": 0.06,
-          "shadow_alpha": 0.0,
-          "sprites": [
-            {
-              "texture": "terrain/clutter/decal_ice_fractured.png",
-              "weight": 5,
-              "min_size_tiles": 0.85,
-              "max_size_tiles": 1.55,
-              "shadow_alpha": 0.0
-            }
-          ]
-        },
-        {
-          "tier": "decal",
-          "density": 0.42,
-          "cell_step_tiles": 3,
-          "cluster_strength": 0.38,
+          "cluster_strength": 0.42,
           "cluster_scale_tiles": 18.0,
           "cluster_seed_offset": 982,
           "rotatable": false,
           "allow_flip_x": false,
           "allow_flip_y": false,
-          "tint_variation": 0.04,
+          "tint_variation": 0.06,
           "shadow_alpha": 0.0,
           "sprites": [
             {
               "texture": "terrain/clutter/decal_snowdrift_wind.png",
               "weight": 6,
-              "min_size_tiles": 1.8,
-              "max_size_tiles": 3.2,
+              "min_size_tiles": 1.9,
+              "max_size_tiles": 3.4,
               "rotatable": false,
               "shadow_alpha": 0.0
             }
           ]
         },
         {
-          "tier": "prop",
-          "density": 0.6,
-          "clearance_tiles": 2.2,
-          "cell_step_tiles": 4,
-          "cluster_strength": 0.3,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 981,
+          "tier": "decal",
+          "density": 0.48,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.62,
+          "cluster_scale_tiles": 14.0,
+          "cluster_seed_offset": 983,
           "rotatable": true,
           "tint_variation": 0.08,
+          "shadow_alpha": 0.0,
+          "sprites": [
+            {
+              "texture": "terrain/clutter/decal_ice_fractured.png",
+              "weight": 5,
+              "min_size_tiles": 0.95,
+              "max_size_tiles": 1.85,
+              "shadow_alpha": 0.0
+            }
+          ]
+        },
+        {
+          "tier": "decal",
+          "density": 0.78,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.84,
+          "cluster_scale_tiles": 12.0,
+          "cluster_seed_offset": 987,
+          "rotatable": true,
+          "tint_variation": 0.14,
+          "shadow_alpha": 0.36,
+          "shadow_offset_tiles": [
+            0.1,
+            0.13
+          ],
+          "sprites": [
+            {
+              "texture": "terrain/clutter/decal_pebbles_grey.png",
+              "weight": 8,
+              "min_size_tiles": 0.62,
+              "max_size_tiles": 1.18,
+              "tint_variation": 0.12
+            },
+            {
+              "texture": "terrain/clutter/rock1sm.png",
+              "weight": 4,
+              "min_size_tiles": 0.36,
+              "max_size_tiles": 0.64,
+              "tint_variation": 0.14
+            },
+            {
+              "texture": "terrain/clutter/rock3s.png",
+              "weight": 4,
+              "min_size_tiles": 0.36,
+              "max_size_tiles": 0.64,
+              "tint_variation": 0.14
+            },
+            {
+              "texture": "terrain/clutter/random_stones03.png",
+              "weight": 2,
+              "min_size_tiles": 0.48,
+              "max_size_tiles": 0.84,
+              "tint_variation": 0.18
+            }
+          ]
+        },
+        {
+          "tier": "understory",
+          "density": 0.48,
+          "clearance_tiles": 1.2,
+          "cell_step_tiles": 3,
+          "cluster_strength": 0.84,
+          "cluster_scale_tiles": 12.0,
+          "cluster_seed_offset": 987,
+          "rotatable": true,
+          "tint_variation": 0.12,
           "shadow_alpha": 0.52,
           "shadow_offset_tiles": [
-            0.22,
-            0.28
+            0.16,
+            0.21
           ],
           "shadow_scale": 1.05,
           "sprites": [
             {
+              "texture": "terrain/clutter/prop_boulder_slate_dark.png",
+              "weight": 5,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.55,
+              "tint_variation": 0.12
+            },
+            {
+              "texture": "terrain/clutter/prop_boulder_granite_grey.png",
+              "weight": 4,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.5,
+              "tint_variation": 0.12
+            },
+            {
+              "texture": "terrain/clutter/prop_stones_cairn_pile.png",
+              "weight": 3,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.45,
+              "tint_variation": 0.12
+            }
+          ]
+        },
+        {
+          "tier": "prop",
+          "density": 0.42,
+          "clearance_tiles": 2.0,
+          "cell_step_tiles": 4,
+          "cluster_strength": 0.76,
+          "cluster_scale_tiles": 12.0,
+          "cluster_seed_offset": 987,
+          "rotatable": true,
+          "tint_variation": 0.1,
+          "shadow_alpha": 0.58,
+          "shadow_offset_tiles": [
+            0.22,
+            0.28
+          ],
+          "shadow_scale": 1.06,
+          "sprites": [
+            {
               "texture": "terrain/clutter/prop_boulder_snow_crag_a.png",
-              "weight": 6,
+              "weight": 4,
               "min_size_tiles": 1.9,
-              "max_size_tiles": 3.3
+              "max_size_tiles": 3.25
             },
             {
               "texture": "terrain/clutter/prop_boulder_snow_cluster.png",
-              "weight": 5,
+              "weight": 3,
+              "min_size_tiles": 1.5,
+              "max_size_tiles": 2.55
+            },
+            {
+              "texture": "terrain/clutter/prop_boulder_stepped_slate_a.png",
+              "weight": 4,
+              "min_size_tiles": 1.7,
+              "max_size_tiles": 2.9,
+              "tint_variation": 0.14
+            },
+            {
+              "texture": "terrain/clutter/prop_boulder_granite_grey.png",
+              "weight": 3,
               "min_size_tiles": 1.6,
-              "max_size_tiles": 2.7
+              "max_size_tiles": 2.7,
+              "tint_variation": 0.12
+            },
+            {
+              "texture": "terrain/clutter/prop_boulder_slate_dark.png",
+              "weight": 3,
+              "min_size_tiles": 1.45,
+              "max_size_tiles": 2.4,
+              "tint_variation": 0.12
             }
           ]
         },
@@ -7564,13 +8096,13 @@
           "clearance_tiles": 2.9,
           "min_temperature": -11.5,
           "cell_step_tiles": 6,
-          "cluster_strength": 0.42,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 981,
+          "cluster_strength": 0.55,
+          "cluster_scale_tiles": 16.0,
+          "cluster_seed_offset": 987,
           "rotatable": true,
           "allow_flip_y": true,
           "tint_variation": 0.12,
-          "shadow_alpha": 0.54,
+          "shadow_alpha": 0.58,
           "shadow_offset_tiles": [
             0.24,
             0.3
@@ -7597,75 +8129,174 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.34,
+          "density": 0.54,
           "cell_step_tiles": 3,
-          "cluster_strength": 0.45,
-          "cluster_scale_tiles": 16.0,
-          "cluster_seed_offset": 981,
-          "rotatable": true,
-          "tint_variation": 0.06,
-          "shadow_alpha": 0.0,
-          "sprites": [
-            {
-              "texture": "terrain/clutter/decal_ice_fractured.png",
-              "weight": 5,
-              "min_size_tiles": 0.85,
-              "max_size_tiles": 1.55,
-              "shadow_alpha": 0.0
-            }
-          ]
-        },
-        {
-          "tier": "decal",
-          "density": 0.42,
-          "cell_step_tiles": 3,
-          "cluster_strength": 0.38,
+          "cluster_strength": 0.42,
           "cluster_scale_tiles": 18.0,
           "cluster_seed_offset": 982,
           "rotatable": false,
           "allow_flip_x": false,
           "allow_flip_y": false,
-          "tint_variation": 0.04,
+          "tint_variation": 0.06,
           "shadow_alpha": 0.0,
           "sprites": [
             {
               "texture": "terrain/clutter/decal_snowdrift_wind.png",
               "weight": 6,
-              "min_size_tiles": 1.8,
-              "max_size_tiles": 3.2,
+              "min_size_tiles": 1.9,
+              "max_size_tiles": 3.4,
               "rotatable": false,
               "shadow_alpha": 0.0
             }
           ]
         },
         {
-          "tier": "prop",
-          "density": 0.6,
-          "clearance_tiles": 2.2,
-          "cell_step_tiles": 4,
-          "cluster_strength": 0.3,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 981,
+          "tier": "decal",
+          "density": 0.48,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.62,
+          "cluster_scale_tiles": 14.0,
+          "cluster_seed_offset": 983,
           "rotatable": true,
           "tint_variation": 0.08,
+          "shadow_alpha": 0.0,
+          "sprites": [
+            {
+              "texture": "terrain/clutter/decal_ice_fractured.png",
+              "weight": 5,
+              "min_size_tiles": 0.95,
+              "max_size_tiles": 1.85,
+              "shadow_alpha": 0.0
+            }
+          ]
+        },
+        {
+          "tier": "decal",
+          "density": 0.72,
+          "cell_step_tiles": 2,
+          "cluster_strength": 0.88,
+          "cluster_scale_tiles": 12.0,
+          "cluster_seed_offset": 987,
+          "rotatable": true,
+          "tint_variation": 0.14,
+          "shadow_alpha": 0.36,
+          "shadow_offset_tiles": [
+            0.1,
+            0.13
+          ],
+          "sprites": [
+            {
+              "texture": "terrain/clutter/decal_pebbles_grey.png",
+              "weight": 8,
+              "min_size_tiles": 0.62,
+              "max_size_tiles": 1.18,
+              "tint_variation": 0.12
+            },
+            {
+              "texture": "terrain/clutter/rock1sm.png",
+              "weight": 4,
+              "min_size_tiles": 0.36,
+              "max_size_tiles": 0.64,
+              "tint_variation": 0.14
+            },
+            {
+              "texture": "terrain/clutter/rock3s.png",
+              "weight": 4,
+              "min_size_tiles": 0.36,
+              "max_size_tiles": 0.64,
+              "tint_variation": 0.14
+            }
+          ]
+        },
+        {
+          "tier": "understory",
+          "density": 0.46,
+          "clearance_tiles": 1.2,
+          "cell_step_tiles": 3,
+          "cluster_strength": 0.84,
+          "cluster_scale_tiles": 12.0,
+          "cluster_seed_offset": 987,
+          "rotatable": true,
+          "tint_variation": 0.12,
           "shadow_alpha": 0.52,
           "shadow_offset_tiles": [
-            0.22,
-            0.28
+            0.16,
+            0.21
           ],
           "shadow_scale": 1.05,
           "sprites": [
             {
+              "texture": "terrain/clutter/prop_boulder_slate_dark.png",
+              "weight": 5,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.55,
+              "tint_variation": 0.12
+            },
+            {
+              "texture": "terrain/clutter/prop_boulder_granite_grey.png",
+              "weight": 4,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.5,
+              "tint_variation": 0.12
+            },
+            {
+              "texture": "terrain/clutter/prop_stones_cairn_pile.png",
+              "weight": 3,
+              "min_size_tiles": 0.9,
+              "max_size_tiles": 1.45,
+              "tint_variation": 0.12
+            }
+          ]
+        },
+        {
+          "tier": "prop",
+          "density": 0.4,
+          "clearance_tiles": 2.0,
+          "cell_step_tiles": 4,
+          "cluster_strength": 0.76,
+          "cluster_scale_tiles": 12.0,
+          "cluster_seed_offset": 987,
+          "rotatable": true,
+          "tint_variation": 0.1,
+          "shadow_alpha": 0.58,
+          "shadow_offset_tiles": [
+            0.22,
+            0.28
+          ],
+          "shadow_scale": 1.06,
+          "sprites": [
+            {
               "texture": "terrain/clutter/prop_boulder_snow_crag_a.png",
-              "weight": 6,
+              "weight": 4,
               "min_size_tiles": 1.9,
-              "max_size_tiles": 3.3
+              "max_size_tiles": 3.25
             },
             {
               "texture": "terrain/clutter/prop_boulder_snow_cluster.png",
-              "weight": 5,
+              "weight": 3,
+              "min_size_tiles": 1.5,
+              "max_size_tiles": 2.55
+            },
+            {
+              "texture": "terrain/clutter/prop_boulder_stepped_slate_a.png",
+              "weight": 3,
+              "min_size_tiles": 1.7,
+              "max_size_tiles": 2.9,
+              "tint_variation": 0.14
+            },
+            {
+              "texture": "terrain/clutter/prop_boulder_granite_grey.png",
+              "weight": 3,
               "min_size_tiles": 1.6,
-              "max_size_tiles": 2.7
+              "max_size_tiles": 2.7,
+              "tint_variation": 0.12
+            },
+            {
+              "texture": "terrain/clutter/prop_boulder_slate_dark.png",
+              "weight": 3,
+              "min_size_tiles": 1.45,
+              "max_size_tiles": 2.4,
+              "tint_variation": 0.12
             }
           ]
         },
@@ -7675,13 +8306,13 @@
           "clearance_tiles": 2.9,
           "min_temperature": -11.5,
           "cell_step_tiles": 6,
-          "cluster_strength": 0.42,
-          "cluster_scale_tiles": 18.0,
-          "cluster_seed_offset": 981,
+          "cluster_strength": 0.55,
+          "cluster_scale_tiles": 16.0,
+          "cluster_seed_offset": 987,
           "rotatable": true,
           "allow_flip_y": true,
           "tint_variation": 0.12,
-          "shadow_alpha": 0.54,
+          "shadow_alpha": 0.58,
           "shadow_offset_tiles": [
             0.24,
             0.3
@@ -7708,18 +8339,18 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.34,
+          "density": 0.58,
           "follows_foliage": false,
-          "cell_step_tiles": 2,
-          "cluster_strength": 0.52,
+          "cell_step_tiles": 1,
+          "cluster_strength": 0.62,
           "cluster_scale_tiles": 14.0,
           "cluster_seed_offset": 885,
           "rotatable": true,
           "tint_variation": 0.12,
-          "shadow_alpha": 0.18,
+          "shadow_alpha": 0.38,
           "shadow_offset_tiles": [
-            0.07,
-            0.09
+            0.12,
+            0.16
           ],
           "sprites": [
             {
@@ -7850,18 +8481,18 @@
       "layers": [
         {
           "tier": "decal",
-          "density": 0.34,
+          "density": 0.58,
           "follows_foliage": false,
-          "cell_step_tiles": 2,
-          "cluster_strength": 0.52,
+          "cell_step_tiles": 1,
+          "cluster_strength": 0.62,
           "cluster_scale_tiles": 14.0,
           "cluster_seed_offset": 885,
           "rotatable": true,
           "tint_variation": 0.12,
-          "shadow_alpha": 0.18,
+          "shadow_alpha": 0.38,
           "shadow_offset_tiles": [
-            0.07,
-            0.09
+            0.12,
+            0.16
           ],
           "sprites": [
             {

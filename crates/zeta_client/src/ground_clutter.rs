@@ -17,11 +17,9 @@
 //!   and floating labels (`2.0`). Player tokens and items never disappear beneath tree canopies.
 //! - Layers with `cell_step_tiles > 1` evaluate jittered candidate centers in canonical face-tile
 //!   cells (`tile.x / step`, `tile.y / step`) and spawn each sprite only in the chunk that owns
-//!   its center tile. Because Bevy 2D tests each child [`Sprite`]'s own [`Aabb`] against the
-//!   camera frustum (`bevy_sprite-0.20.1/src/lib.rs:166-190`,
-//!   `bevy_camera-0.20.1/src/visibility/mod.rs:650-658,804,823-836`), multi-tile trees and boulders
-//!   near a chunk edge overhang into neighboring chunks seamlessly with zero duplicates and zero
-//!   premature frustum popping.
+//!   its center tile. Because Bevy 2D tests each child [`Sprite`]'s own `Aabb` against the camera
+//!   frustum, multi-tile trees and boulders near a chunk edge overhang into neighboring chunks
+//!   seamlessly with zero duplicates and zero premature frustum popping.
 //! - Multi-tile footprints check clearance against `region_painted` tiles (roads, bridges, town
 //!   floors) and `clutter: false` covers (water, mud, ice), including across chunk borders via
 //!   [`PlanetWorld`] and [`ChunkRegionPaint`].
@@ -31,7 +29,6 @@
 
 use std::collections::BTreeMap;
 use std::f32::consts::TAU;
-use std::f64::consts::FRAC_PI_2;
 
 use bevy::asset::RenderAssetUsages;
 use bevy::image::{
@@ -42,11 +39,13 @@ use bevy::prelude::*;
 use serde::Deserialize;
 use zeta_core::world::{
     CHUNK_SIZE, ClimateSample, FACE_TILES, GroundCoverInput, PlanetClimateMaps, PlanetHeightmaps,
-    PlanetTile, SHORE_DISTANCE_MAX_TILES, ground_cover, hash_unit, sample_climate, sample_tile,
-    step_tile, tile_hash, tile_to_unit_vec,
+    PlanetTile, SHORE_DISTANCE_MAX_TILES, TILES_PER_RADIAN, ground_cover, hash_unit,
+    sample_climate, sample_tile, step_tile, tile_hash, tile_to_unit_vec,
 };
 
-use crate::chunk_splat::{CHUNK_TILE_COUNT, ChunkGroundCover, ChunkRegionPaint, RegionPaint};
+use crate::chunk_splat::{
+    CHUNK_TILE_COUNT, ChunkGroundCover, ChunkRegionPaint, REGION_PAINTED_MIN, RegionPaint,
+};
 use crate::planet_region::polygon_alpha;
 use crate::planet_stream::{PlanetFocusSync, PlanetStreamSyncMode, PlanetWorld};
 use crate::terrain::{count_to_f32, layer_coverage, smoothstep};
@@ -85,65 +84,29 @@ pub const CLUTTER_LAYER_Z: f32 = 0.08;
 /// Most chunks whose clutter is rebuilt in 1 frame during asynchronous streaming.
 pub const MAX_CLUTTER_CHUNKS_PER_FRAME: usize = 6;
 
-/// Cool deep forest-green-black RGB tint of directional clutter drop shadows.
 const SHADOW_TINT_RGB: [f32; 3] = [0.02, 0.04, 0.03];
-
-/// Initial pixel side of the packed clutter texture atlas before doubling on demand.
 const ATLAS_INITIAL_SIZE: u32 = 512;
-
-/// Maximum pixel side of the packed clutter texture atlas (`wgpu` default 2D limit is `8192`:
-/// `wgpu-types-30.0.2/src/limits.rs:424`).
+/// Maximum pixel side of the packed clutter texture atlas (`wgpu` default 2D texture dimension
+/// limit is `8192`).
 const ATLAS_MAX_SIZE: u32 = 8_192;
-
-/// Transparent pixel gutter between packed atlas rects so linear sampling never bleeds neighbor edges.
 const ATLAS_PADDING_PIXELS: u32 = 2;
-
 /// Tile period over which global Y-sorting wraps (`64` chunks = `4,096` tiles), keeping Y-order
 /// seamless across `64x64` chunk borders while leaving ample `f32` mantissa precision per tile.
 const Y_SORT_PERIOD_TILES: u32 = 4_096;
-
-/// Sub-tile Y margin added at both ends of [`Y_SORT_PERIOD_TILES`] before normalizing to `[0, 1]`.
 const Y_SORT_MARGIN_TILES: f32 = 8.0;
-
-/// Base Z offset of a tier's shadow sub-band above [`ClutterTier::base_z`].
 const TIER_SHADOW_BASE_Z: f32 = 0.005;
-
-/// Y-sort span of a tier's shadow sub-band.
 const TIER_SHADOW_Y_SPAN_Z: f32 = 0.035;
-
-/// Deterministic hash tie-breaker span inside a tier's shadow sub-band.
 const TIER_SHADOW_HASH_SPAN_Z: f32 = 0.000_002;
-
-/// Base Z offset of a tier's caster sub-band above [`ClutterTier::base_z`] (strictly above shadows).
 const TIER_CASTER_BASE_Z: f32 = 0.050;
-
-/// Y-sort span of a tier's caster sub-band.
 const TIER_CASTER_Y_SPAN_Z: f32 = 0.095;
-
-/// Deterministic hash tie-breaker span inside a tier's caster sub-band (`< 0.18` tiles of Y-sort).
 const TIER_CASTER_HASH_SPAN_Z: f32 = 0.000_004;
-
-/// Fraction of a multi-tile `cell_step_tiles` cell kept clear at each border so jittered centers
-/// in adjacent cells maintain natural minimum spacing.
 const CELL_BORDER_MARGIN_FRACTION: f32 = 0.15;
-
-/// Maximum sub-tile center offset (in tiles) when `cell_step_tiles == 1` and `size_tiles > 1.0`.
 const OVERSIZED_SINGLE_TILE_SLACK: f32 = 0.35;
-
-/// Painted region coverage threshold matching `chunk_splat.rs` `REGION_PAINTED_MIN`.
-const REGION_PAINTED_THRESHOLD: f32 = 0.5;
-
 /// Minimum authored region `polygon_alpha` inside which non-decal clutter (`understory`, `prop`,
 /// `canopy`) is suppressed so unpainted encounter arena turf stays clear of phantom obstacles.
 const AUTHORED_ARENA_ALPHA_MIN: f32 = 0.05;
-
-/// Tiles per radian of arc at a cube-face center (`FACE_TILES / (pi / 2)`).
-const TILES_PER_RADIAN: f64 = FACE_TILES as f64 / FRAC_PI_2;
-
-/// Base seed of the 3D unit-sphere grove/clearing cluster noise.
 const CLUSTER_NOISE_SEED: u64 = 0x636c_7573_7465_7201;
 
-// Independent salts for deterministic per-tile and per-cell decisions.
 const SALT_SPAWN: u64 = 0x636c_7574_7465_7201;
 const SALT_SPRITE: u64 = 0x636c_7574_7465_7202;
 const SALT_SIZE: u64 = 0x636c_7574_7465_7203;
@@ -1321,9 +1284,8 @@ pub fn chunk_clutter(
     let mut sampler = ChunkEnvSampler::new(world, world.climate.is_some() || world.maps.is_some());
     let mut sprites = Vec::new();
 
-    // Pass 1: canonical face-cell (`cell_step_tiles > 1`) spaced multi-tile layers in descending
-    // dominance (`Canopy` -> `Prop` -> `Understory` -> `Decal`) so boulders, logs, cacti, and trees
-    // from separate layers never stack onto the same spot.
+    // Evaluate multi-tile layers in descending dominance (`Canopy` -> `Decal`) so boulders, logs,
+    // and trees from separate layers never stack onto the same spot.
     let origin = cover.coord.origin_tile();
     for tier in [
         ClutterTier::Canopy,
@@ -1358,7 +1320,6 @@ pub fn chunk_clutter(
         }
     }
 
-    // Pass 2: `1x1` per-tile layers (`cell_step_tiles == 1`), respecting placed canopies & props.
     evaluate_per_tile_layers(
         table,
         cover,
@@ -1791,7 +1752,7 @@ fn tile_is_region_painted(regions: &[RegionPaint], tile: PlanetTile) -> bool {
             let amount = (alpha * weight).clamp(0.0, 1.0);
             uncovered *= 1.0 - amount;
         }
-        if 1.0 - uncovered >= REGION_PAINTED_THRESHOLD {
+        if 1.0 - uncovered >= REGION_PAINTED_MIN {
             return true;
         }
     }
@@ -1905,13 +1866,9 @@ pub struct GroundClutterPlugin;
 
 impl Plugin for GroundClutterPlugin {
     fn build(&self, app: &mut App) {
-        // `App::is_plugin_added`: bevy_app-0.20.1/src/app.rs:570.
-        // `TextureAtlasPlugin`: bevy_image-0.20.1/src/texture_atlas.rs:16.
         if app.is_plugin_added::<AssetPlugin>() && !app.is_plugin_added::<TextureAtlasPlugin>() {
             app.add_plugins(TextureAtlasPlugin);
         }
-        // `resource_exists`: bevy_ecs-0.20.1/src/schedule/condition.rs:688.
-        // `not`: bevy_ecs-0.20.1/src/schedule/condition.rs:1251.
         app.add_systems(
             Update,
             (
@@ -1934,7 +1891,6 @@ impl Plugin for GroundClutterPlugin {
 #[derive(Resource, Debug, Default)]
 pub struct GroundClutterAssets {
     table: ClutterTable,
-    /// `images[palette_index][layer_index][sprite_index]`.
     images: Vec<Vec<Vec<ClutterImage>>>,
     uses_atlas: bool,
 }
@@ -1952,7 +1908,6 @@ enum ClutterSpriteSource {
 #[derive(Clone, Debug)]
 struct ClutterImage {
     source: ClutterSpriteSource,
-    /// Image dimensions scaled so the longest side is `1.0`.
     unit_size: Vec2,
 }
 
@@ -1965,7 +1920,6 @@ struct DecodedClutterTexture {
 #[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ClutterQueued;
 
-/// Tracks the spawned [`GroundClutterLayer`] child entity of a chunk.
 #[derive(Component, Debug)]
 struct ChunkClutterLayer(Entity);
 
@@ -1981,7 +1935,6 @@ pub struct GroundClutter;
 #[derive(Component, Debug)]
 pub struct GroundClutterShadow;
 
-/// Loads [`GroundClutterAssets`] once [`TerrainPalette`] and [`Assets<Image>`] exist.
 fn load_ground_clutter(
     mut commands: Commands,
     palette: Option<Res<TerrainPalette>>,
@@ -1994,7 +1947,6 @@ fn load_ground_clutter(
     match GroundClutterAssets::load(&palette, &mut images, layouts.as_deref_mut()) {
         Ok(assets) => commands.insert_resource(assets),
         Err(error) => {
-            // `error!`: bevy_log re-export of `tracing::error`.
             error!("ground clutter is off: {error}");
             commands.insert_resource(GroundClutterAssets::default());
         }
@@ -2117,19 +2069,11 @@ impl GroundClutterAssets {
             placement.z_tiebreak,
         );
         let mut drawn = image.make_sprite();
-        // `Sprite::custom_size`: bevy_sprite-0.20.1/src/sprite.rs:31.
-        // `Sprite::flip_x`: bevy_sprite-0.20.1/src/sprite.rs:26.
-        // `Sprite::flip_y`: bevy_sprite-0.20.1/src/sprite.rs:28.
-        // `Sprite::color`: bevy_sprite-0.20.1/src/sprite.rs:24.
-        // `Color::srgba`: bevy_color-0.20.1/src/color.rs:107.
         drawn.custom_size = Some(image.unit_size * placement.size_tiles);
         drawn.flip_x = placement.flip_x;
         drawn.flip_y = placement.flip_y;
         let [red, green, blue] = placement.tint_rgb;
         drawn.color = Color::srgba(red, green, blue, 1.0);
-        // `Transform::from_xyz`: bevy_transform-0.20.1/src/components/transform.rs:119.
-        // `Transform::with_rotation`: bevy_transform-0.20.1/src/components/transform.rs:250.
-        // `Quat::from_rotation_z`: glam-0.33.12/src/f32/coresimd/quat.rs:182.
         let transform = Transform::from_xyz(pos_x, pos_y, pos_z)
             .with_rotation(Quat::from_rotation_z(placement.rotation_radians));
         Some((GroundClutter, drawn, transform))
@@ -2184,8 +2128,6 @@ impl GroundClutterAssets {
 impl ClutterImage {
     fn make_sprite(&self) -> Sprite {
         match &self.source {
-            // `Sprite::from_atlas_image`: bevy_sprite-0.20.1/src/sprite.rs:64.
-            // `TextureAtlas`: bevy_image-0.20.1/src/texture_atlas.rs:214.
             ClutterSpriteSource::Atlas {
                 image,
                 layout,
@@ -2197,7 +2139,6 @@ impl ClutterImage {
                     index: *index,
                 },
             ),
-            // `Sprite::from_image`: bevy_sprite-0.20.1/src/sprite.rs:56.
             ClutterSpriteSource::Standalone(handle) => Sprite::from_image(handle.clone()),
         }
     }
@@ -2212,8 +2153,6 @@ fn pack_or_upload_textures(
     if !decoded.is_empty()
         && let Some(layouts) = layouts
     {
-        // `TextureAtlasBuilder`: bevy_image-0.20.1/src/texture_atlas_builder.rs:39.
-        // `initial_size`: :72, `max_size`: :78, `add_texture`: :99, `padding`: :111, `build`: :204.
         let mut builder = TextureAtlasBuilder::default();
         let initial = UVec2::splat(ATLAS_INITIAL_SIZE).min(max_atlas_size);
         builder
@@ -2225,7 +2164,6 @@ fn pack_or_upload_textures(
         }
         match builder.build() {
             Ok((atlas_layout, _sources, atlas_image)) => {
-                // `Assets::add`: bevy_asset-0.20.1/src/assets.rs:401.
                 let image_handle = images.add(atlas_image);
                 let layout_handle = layouts.add(atlas_layout);
                 let mut map = BTreeMap::new();
@@ -2267,12 +2205,6 @@ fn decode_clutter_image(texture: &str) -> Result<DecodedClutterTexture, String> 
     let path = crate::terrain::assets_root().join(texture);
     let bytes = std::fs::read(&path)
         .map_err(|error| format!("could not read {}: {error}", path.display()))?;
-    // `Image::from_buffer`: bevy_image-0.20.1/src/image.rs:1589.
-    // `ImageType::Format`: bevy_image-0.20.1/src/image.rs:2343.
-    // `ImageFormat::Png`: bevy_image-0.20.1/src/image.rs:297.
-    // `CompressedImageFormats::NONE`: bevy_image-0.20.1/src/image.rs:2392.
-    // `ImageSampler::Default`: bevy_image-0.20.1/src/image.rs:700.
-    // `RenderAssetUsages::default`: bevy_asset-0.20.1/src/render_asset.rs:40.
     let image = Image::from_buffer(
         &bytes,
         ImageType::Format(ImageFormat::Png),
@@ -2282,7 +2214,6 @@ fn decode_clutter_image(texture: &str) -> Result<DecodedClutterTexture, String> 
         RenderAssetUsages::default(),
     )
     .map_err(|error| format!("could not decode {}: {error}", path.display()))?;
-    // `Image::size`: bevy_image-0.20.1/src/image.rs:1330.
     let size = image.size().as_vec2();
     let longest = size.max_element();
     if longest <= 0.0 {
@@ -2294,10 +2225,9 @@ fn decode_clutter_image(texture: &str) -> Result<DecodedClutterTexture, String> 
     })
 }
 
-/// Drops the clutter of chunks that lost their ground cover (zoomed out to the overview).
+/// Drops the clutter of chunks that lost their ground cover when zooming out to overview scale.
 fn clear_removed_chunk_clutter(
     mut commands: Commands,
-    // `RemovedComponents::read`: bevy_ecs-0.20.1/src/lifecycle.rs:651.
     mut removed: RemovedComponents<ChunkGroundCover>,
     layers: Query<&ChunkClutterLayer>,
 ) {
@@ -2305,27 +2235,17 @@ fn clear_removed_chunk_clutter(
         let Ok(layer) = layers.get(chunk) else {
             continue;
         };
-        // `Commands::get_entity`: bevy_ecs-0.20.1/src/system/commands/mod.rs:360.
-        // `EntityCommands::despawn` (children follow, `linked_spawn`): commands/mod.rs:1882,
-        // bevy_ecs-0.20.1/src/hierarchy.rs:148.
         if let Ok(mut layer) = commands.get_entity(layer.0) {
             layer.despawn();
         }
         if let Ok(mut chunk) = commands.get_entity(chunk) {
-            // `EntityCommands::try_remove`: bevy_ecs-0.20.1/src/system/commands/mod.rs:1803.
             chunk.try_remove::<(ChunkClutterLayer, ClutterQueued)>();
         }
     }
 }
 
-/// Queues every chunk whose ground cover was added or rebaked.
-fn queue_changed_chunks(
-    mut commands: Commands,
-    // `Changed`: bevy_ecs-0.20.1/src/query/filter.rs:996.
-    changed: Query<Entity, Changed<ChunkGroundCover>>,
-) {
+fn queue_changed_chunks(mut commands: Commands, changed: Query<Entity, Changed<ChunkGroundCover>>) {
     for chunk in &changed {
-        // `EntityCommands::try_insert`: bevy_ecs-0.20.1/src/system/commands/mod.rs:1602.
         commands.entity(chunk).try_insert(ClutterQueued);
     }
 }
@@ -2348,7 +2268,6 @@ fn build_queued_chunk_clutter(
     }
     let climate = world.as_deref().and_then(PlanetWorld::climate);
     if climate.is_none() {
-        // `warn_once!`: bevy_log-0.20.1/src/once.rs:35.
         warn_once!("no planet climate maps: plant clutter draws at its bare-ground floor");
     }
     let context = ClutterWorldContext {
@@ -2373,10 +2292,6 @@ fn build_queued_chunk_clutter(
         // The splat chunk is a unit mesh scaled to `chunk_world_size` (`planet_stream.rs`
         // `spawn_splat_chunk`), so scaling by `1 / CHUNK_SIZE` places children directly in
         // 5-ft tile units while inheriting zoom and cube-face view rotation.
-        // `Transform::with_scale`: bevy_transform-0.20.1/src/components/transform.rs:258.
-        // `Visibility`: bevy_camera-0.20.1/src/visibility/mod.rs:83.
-        // `ChildOf`: bevy_ecs-0.20.1/src/hierarchy.rs:107.
-        // `EntityCommands::with_children`: bevy_ecs-0.20.1/src/hierarchy.rs:366.
         let layer = commands
             .spawn((
                 GroundClutterLayer,
@@ -2406,8 +2321,6 @@ fn build_queued_chunk_clutter(
     }
 }
 
-/// Converts `(local_x, local_y)` + `offset_tiles` into [`GroundClutterLayer`] coordinates
-/// (`(0, 0)` at chunk center, `+x` east, `+y` screen north).
 fn chunk_local_xy(local_x: u32, local_y: u32, offset_tiles: Vec2) -> (f32, f32) {
     let half_chunk = half_chunk_tiles();
     let x = local_tile_center(local_x) + offset_tiles.x - half_chunk;
@@ -2415,12 +2328,10 @@ fn chunk_local_xy(local_x: u32, local_y: u32, offset_tiles: Vec2) -> (f32, f32) 
     (x, y)
 }
 
-/// Center of local tile `index` in tiles from the chunk's top-left corner.
 fn local_tile_center(index: u32) -> f32 {
     f32::from(u16::try_from(index).unwrap_or(u16::MAX)) + 0.5
 }
 
-/// Half a chunk side in tiles (`32.0`).
 fn half_chunk_tiles() -> f32 {
     local_tile_center(CHUNK_SIZE / 2) - 0.5
 }
@@ -2453,6 +2364,7 @@ fn i32_to_f32(value: i32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::map::{ENTITY_DEPTH, SQUARE_DEPTH};
     use crate::planet_region::RegionBounds;
     use crate::planet_stream::CHUNK_Z_DEPTH;
     use crate::terrain::{MapConfig, resolve_layers};
@@ -2755,11 +2667,7 @@ mod tests {
 
     #[test]
     fn multi_tier_z_order_stays_strictly_between_chunk_ground_and_gameplay_tokens() {
-        // `map.rs` constants: `SQUARE_DEPTH = 0.0`, `river_crossing.json` bridge `0.5`,
-        // `ENTITY_DEPTH = 1.0` (tokens, creatures, dropped items), `LABEL_DEPTH = 2.0`.
-        const MAP_SQUARE_Z: f32 = 0.0;
         const BRIDGE_ENTITY_Z: f32 = 0.5;
-        const TOKEN_ENTITY_Z: f32 = 1.0;
 
         for (pair_idx, window) in ClutterTier::ALL.windows(2).enumerate() {
             let (lower, upper) = (window[0], window[1]);
@@ -2786,16 +2694,16 @@ mod tests {
             "must sit strictly above chunk mesh local z=0"
         );
         assert!(
-            highest_local < TOKEN_ENTITY_Z,
-            "even chunk-local z ({highest_local}) must stay below token z ({TOKEN_ENTITY_Z})"
+            highest_local < ENTITY_DEPTH,
+            "even chunk-local z ({highest_local}) must stay below token z ({ENTITY_DEPTH})"
         );
 
         let lowest_world = CHUNK_Z_DEPTH + lowest_local;
         let highest_world = CHUNK_Z_DEPTH + highest_local;
         assert!(lowest_world > CHUNK_Z_DEPTH);
-        assert!(highest_world < MAP_SQUARE_Z);
+        assert!(highest_world < SQUARE_DEPTH);
         assert!(highest_world < BRIDGE_ENTITY_Z);
-        assert!(highest_world < TOKEN_ENTITY_Z);
+        assert!(highest_world < ENTITY_DEPTH);
 
         // Cross-chunk Y-sort: row 63 of chunk cy=10 (`tile_y = 703`) sorts below row 0 of chunk
         // cy=11 (`tile_y = 704`).

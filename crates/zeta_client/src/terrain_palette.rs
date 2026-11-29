@@ -6,7 +6,6 @@
 //! `ground_cover` field, and authored maps and regions reference entries by `id`.
 
 use std::collections::HashSet;
-use std::f64::consts::FRAC_PI_2;
 use std::sync::Arc;
 
 use bevy::asset::RenderAssetUsages;
@@ -20,7 +19,7 @@ use bevy::render::render_resource::{
 use bevy::sprite_render::Material2dPlugin;
 use serde::Deserialize;
 use zeta_core::world::{
-    CubeFace, FACE_TILES, GroundCover, PlanetTile, face_uv_to_unit_vec, hash_unit,
+    CubeFace, FACE_TILES, GroundCover, PlanetTile, TILES_PER_RADIAN, face_uv_to_unit_vec, hash_unit,
 };
 
 use crate::terrain::{TerrainSplatMaterial, assets_root, smoothstep};
@@ -29,15 +28,10 @@ use crate::terrain::{TerrainSplatMaterial, assets_root, smoothstep};
 pub const PALETTE_PATH: &str = "terrain/palette.json";
 /// Most entries a palette may hold; sized to the splat shader's per-layer uniform array.
 pub const MAX_PALETTE_ENTRIES: usize = 32;
-/// 3D sphere-space variant noise octaves: feature diameter in tiles, weight, and seed.
 const VARIANT_SPHERE_OCTAVES: [(f64, f32, u64); 2] = [
     (42.0, 0.65, 0x7661_7269_616e_7401),
     (14.0, 0.35, 0x7661_7269_616e_7402),
 ];
-/// Tiles per radian of arc at a cube-face center (`FACE_TILES` spans `pi / 2`).
-const TILES_PER_RADIAN: f64 = FACE_TILES as f64 / FRAC_PI_2;
-/// Half width, in variant bands, of the painterly cross-fade between 2 neighboring variants
-/// (`0.5` spans the full band between variant centers so patches blend like soft washes).
 const VARIANT_BLEND_HALF_WIDTH: f32 = 0.50;
 
 /// 1 ground texture of the palette.
@@ -332,7 +326,6 @@ fn small_i64_to_f32(value: i64) -> f32 {
     value as f32
 }
 
-/// Position of `cover` in [`GroundCover::ALL`].
 fn cover_slot(cover: GroundCover) -> usize {
     GroundCover::ALL
         .iter()
@@ -428,7 +421,6 @@ pub struct TerrainPalettePlugin;
 
 impl Plugin for TerrainPalettePlugin {
     fn build(&self, app: &mut App) {
-        // `App::is_plugin_added`: bevy_app-0.20.1/src/app.rs:570.
         if !app.is_plugin_added::<Material2dPlugin<TerrainSplatMaterial>>() {
             app.add_plugins(Material2dPlugin::<TerrainSplatMaterial>::default());
         }
@@ -470,8 +462,7 @@ fn load_terrain_palette(
     commands.insert_resource(TerrainPaletteGpu {
         palette: Arc::new(palette),
         layers: images.add(array),
-        // `Rectangle::new`: bevy_shape-0.20.1/src/dim2.rs:1827; UV (0, 0) is the top-left
-        // corner (bevy_mesh-0.20.1/src/primitives/dim2.rs:1068).
+        // Unit rectangle has UV (0, 0) at the top-left corner, matching tile `local_y`.
         unit_mesh: meshes.add(Rectangle::new(1.0, 1.0)),
     });
 }
@@ -492,7 +483,6 @@ pub fn build_palette_array(palette: &TerrainPalette) -> Result<Image, String> {
             .extension()
             .and_then(|ext| ext.to_str())
             .unwrap_or_default();
-        // `Image::from_buffer`: bevy_image-0.20.1/src/image.rs:1589.
         let image = Image::from_buffer(
             &bytes,
             ImageType::Extension(extension),
@@ -502,7 +492,6 @@ pub fn build_palette_array(palette: &TerrainPalette) -> Result<Image, String> {
             RenderAssetUsages::MAIN_WORLD,
         )
         .map_err(|error| format!("{}: {error}", path.display()))?;
-        // `Image::convert`: bevy_image-0.20.1/src/image.rs:1556.
         let image = if image.texture_descriptor.format == TextureFormat::Rgba8UnormSrgb {
             image
         } else {
@@ -542,9 +531,8 @@ pub fn build_palette_array(palette: &TerrainPalette) -> Result<Image, String> {
     }
 
     let layer_count = u32::try_from(layers.len()).map_err(|_| "palette layer overflow")?;
-    // `Image::new_uninit` skips the 1-mip length assert of `Image::new`
-    // (bevy_image-0.20.1/src/image.rs:1143); data is layer-major, each layer with its full mip
-    // chain (`TextureDataOrder::LayerMajor`, wgpu-types texture.rs:41).
+    // `Image::new_uninit` skips the 1-mip length assert of `Image::new`; data is layer-major,
+    // each layer followed by its full mip chain (`TextureDataOrder::LayerMajor`).
     let mut image = Image::new_uninit(
         Extent3d {
             width,
@@ -557,14 +545,10 @@ pub fn build_palette_array(palette: &TerrainPalette) -> Result<Image, String> {
     );
     image.texture_descriptor.mip_level_count = mip_count;
     image.data = Some(bytes);
-    // `Image::texture_view_descriptor`: bevy_image-0.20.1/src/image.rs:662; same pattern as
-    // the DDS loader (bevy_image-0.20.1/src/dds.rs:97).
     image.texture_view_descriptor = Some(TextureViewDescriptor {
         dimension: Some(TextureViewDimension::D2Array),
         ..default()
     });
-    // `ImageSamplerDescriptor::linear` sets a linear mipmap filter
-    // (bevy_image-0.20.1/src/image.rs:903); `ImageAddressMode::Repeat` (image.rs:758).
     image.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
         address_mode_u: ImageAddressMode::Repeat,
         address_mode_v: ImageAddressMode::Repeat,
@@ -574,7 +558,6 @@ pub fn build_palette_array(palette: &TerrainPalette) -> Result<Image, String> {
     Ok(image)
 }
 
-/// sRGB byte to linear light.
 fn srgb_to_linear(value: u8) -> f32 {
     let c = f32::from(value) / 255.0;
     if c <= 0.040_45 {
@@ -584,7 +567,6 @@ fn srgb_to_linear(value: u8) -> f32 {
     }
 }
 
-/// Linear light to an sRGB byte.
 #[expect(
     clippy::cast_possible_truncation,
     clippy::cast_sign_loss,
@@ -740,7 +722,6 @@ mod tests {
                 .extension()
                 .and_then(|ext| ext.to_str())
                 .unwrap_or_default();
-            // `Image::from_buffer`: bevy_image-0.20.1/src/image.rs:1589.
             let image = Image::from_buffer(
                 &bytes,
                 ImageType::Extension(extension),

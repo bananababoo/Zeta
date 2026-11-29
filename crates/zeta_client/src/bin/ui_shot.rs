@@ -23,7 +23,6 @@ use std::time::Duration;
 use bevy::app::ScheduleRunnerPlugin;
 use bevy::camera::RenderTarget;
 use bevy::ecs::component::Mutable;
-// `Added`: bevy_ecs-0.20.1/src/query/filter.rs:757.
 use bevy::ecs::query::Added;
 use bevy::ecs::system::SystemParam;
 use bevy::input::ButtonState;
@@ -40,7 +39,7 @@ use serde::de::DeserializeOwned;
 use zeta_client::ClientPlugins;
 use zeta_client::chunk_splat::{ChunkGroundCover, SPLAT_MIN_TILE_PIXELS};
 use zeta_client::ground_clutter::{
-    GroundClutter, GroundClutterAssets, GroundClutterLayer, GroundClutterPlugin,
+    ClutterQueued, GroundClutter, GroundClutterAssets, GroundClutterLayer, GroundClutterPlugin,
 };
 use zeta_client::inventory::{InventorySlot, InventoryToggleButton};
 use zeta_client::layout::{FloatingOrigin, square_center_at};
@@ -393,23 +392,24 @@ struct PlanetCaptionNode;
 
 /// Queries streamed chunk & ground-clutter state so screenshots never capture half-populated
 /// chunks when `GroundClutterPlugin` throttles chunk builds per frame.
-// `SystemParam` derive: bevy_ecs-0.20.1/src/system/system_param.rs:26.
 #[derive(SystemParam)]
 struct TerrainReadiness<'w, 's> {
     stats: Option<Res<'w, PlanetStreamStats>>,
     clutter_assets: Option<Res<'w, GroundClutterAssets>>,
     covered_chunks: Query<'w, 's, &'static ChunkGroundCover>,
-    clutter_layers: Query<'w, 's, (), With<GroundClutterLayer>>,
+    queued_chunks: Query<'w, 's, (), With<ClutterQueued>>,
     added_layers: Query<'w, 's, (), Added<GroundClutterLayer>>,
     added_sprites: Query<'w, 's, (), Added<GroundClutter>>,
 }
 
 impl TerrainReadiness<'_, '_> {
     /// Updates readiness counters in `driver` and returns `true` only once every chunk in the
-    /// active streaming ring has finished generating AND all ground clutter has settled.
+    /// active streaming ring has finished generating AND no queued or newly spawned clutter remains.
     fn poll_ready(&self, driver: &mut Driver, focus: Option<&PlanetCameraFocus>) -> bool {
-        let clutter_spawning = !self.added_layers.is_empty() || !self.added_sprites.is_empty();
-        if clutter_spawning {
+        let clutter_busy = !self.queued_chunks.is_empty()
+            || !self.added_layers.is_empty()
+            || !self.added_sprites.is_empty();
+        if clutter_busy {
             driver.quiet_clutter_frames = 0;
         } else {
             driver.quiet_clutter_frames = driver.quiet_clutter_frames.saturating_add(1);
@@ -443,22 +443,13 @@ impl TerrainReadiness<'_, '_> {
         }
 
         driver.cover_ready_frames = driver.cover_ready_frames.saturating_add(1);
-        let total_covered = self.covered_chunks.iter().count();
-        let layers_built = self.clutter_layers.iter().count();
-        // `MAX_CLUTTER_CHUNKS_PER_FRAME` is at least 2, so `div_ceil(2) + 4` frames guarantees
-        // every queued chunk has been processed even on chunks with 0 clutter sprites.
-        let budget_frames = u32::try_from(total_covered.div_ceil(2))
-            .unwrap_or(40)
-            .saturating_add(4);
-        let all_chunks_built =
-            layers_built >= total_covered || driver.cover_ready_frames >= budget_frames;
-
-        all_chunks_built && driver.quiet_clutter_frames >= CLUTTER_QUIET_FRAMES
+        driver.cover_ready_frames >= 2
+            && self.queued_chunks.is_empty()
+            && driver.quiet_clutter_frames >= CLUTTER_QUIET_FRAMES
     }
 }
 
 /// The laid-out UI nodes a cursor step can point at. A new target adds its query here.
-// `SystemParam` derive: bevy_ecs-0.20.1/src/system/system_param.rs:26.
 #[derive(SystemParam)]
 struct SceneLayout<'w, 's> {
     toggles: Query<
@@ -667,7 +658,6 @@ fn render_off_screen(
     mut images: ResMut<Assets<Image>>,
     cameras: Query<Entity, With<Camera>>,
 ) {
-    // `Image::new_target_texture`: bevy_image-0.20.1/src/image.rs:1253.
     let image = images.add(Image::new_target_texture(
         IMAGE_WIDTH,
         IMAGE_HEIGHT,
@@ -675,9 +665,8 @@ fn render_off_screen(
         None,
     ));
     for camera in &cameras {
-        // `From<Handle<Image>> for RenderTarget`: bevy_camera-0.20.1/src/camera.rs:1024. UI
-        // picks a camera that renders to the primary window unless one is marked
-        // `IsDefaultUiCamera` (bevy_ui-0.20.1/src/ui_node.rs:3450, chosen at :3460).
+        // UI picks a camera that renders to the primary window unless one is marked
+        // `IsDefaultUiCamera`.
         commands
             .entity(camera)
             .insert((RenderTarget::from(image.clone()), IsDefaultUiCamera));
@@ -724,7 +713,6 @@ fn target_center(target: Target, layout: &SceneLayout) -> Option<Vec2> {
 fn save_then_advance_or_exit(
     output: PathBuf,
 ) -> impl FnMut(On<ScreenshotCaptured>, ResMut<Driver>, MessageWriter<AppExit>) {
-    // `save_to_disk`: bevy_render-0.20.1/src/view/window/screenshot.rs:145.
     let mut save = save_to_disk(output.clone());
     move |captured, mut driver, mut exits| {
         save(captured);
@@ -773,7 +761,6 @@ fn drive_scene(
         return;
     }
     if let Some(button) = driver.release_pending.take() {
-        // `MouseButtonInput`: bevy_input-0.20.1/src/mouse.rs:46.
         buttons.write(MouseButtonInput {
             button,
             state: ButtonState::Released,
@@ -789,7 +776,6 @@ fn drive_scene(
             return;
         }
         if !driver.screenshot_taken {
-            // `Screenshot::image`: bevy_render-0.20.1/src/view/window/screenshot.rs:107.
             commands
                 .spawn(Screenshot::image(image.0.clone()))
                 .observe(save_then_advance_or_exit(driver.output.clone()));
@@ -805,8 +791,7 @@ fn drive_scene(
     let Some(center) = target_center(target, &layout) else {
         return;
     };
-    // `Window::set_physical_cursor_position`: bevy_window-0.20.1/src/window.rs:659. Without
-    // the winit plugin nothing moves the real cursor or overwrites this position.
+    // Without `WinitPlugin`, nothing moves the OS cursor or overwrites this virtual position.
     window.set_physical_cursor_position(Some(center.as_dvec2()));
     if let Some(button) = click {
         buttons.write(MouseButtonInput {
@@ -844,7 +829,6 @@ fn sync_planet_caption(
     focus: &PlanetCameraFocus,
 ) {
     for entity in existing {
-        // `EntityCommands::despawn`: bevy_ecs-0.20.1/src/system/commands/mod.rs:1882.
         commands.entity(entity).despawn();
     }
     let Some(label) = planet_caption_label(scene, focus) else {
@@ -865,7 +849,6 @@ fn sync_planet_caption(
         .with_child((
             Text::new(label),
             TextFont {
-                // `FontSize::Px`: bevy_text-0.20.1/src/text.rs:783.
                 font_size: FontSize::Px(14.0),
                 ..default()
             },
@@ -938,7 +921,6 @@ fn drive_planet_scene(
         return;
     }
     if !driver.screenshot_taken {
-        // `Screenshot::image`: bevy_render-0.20.1/src/view/window/screenshot.rs:107.
         commands
             .spawn(Screenshot::image(image.0.clone()))
             .observe(save_then_advance_or_exit(driver.output.clone()));
@@ -971,30 +953,25 @@ fn prepare_output_file(output: &Path) -> Result<(), String> {
 
 fn build_base_app() -> App {
     let mut app = App::new();
-    // `PluginGroupBuilder::disable`: bevy_app-0.20.1/src/plugin_group.rs:551. The window
-    // entity stays, for the cursor and the UI systems that read it, but no real window opens.
+    // Keep the `Window` entity for virtual cursor and UI layout while disabling `WinitPlugin` so
+    // no OS window opens, and compile render pipelines synchronously before the first frame draws.
     app.add_plugins(
         DefaultPlugins
             .build()
             .set(zeta_client::terrain::client_asset_plugin())
             .set(WindowPlugin {
                 primary_window: Some(Window {
-                    // `WindowResolution::new`: bevy_window-0.20.1/src/window.rs:923.
                     resolution: WindowResolution::new(IMAGE_WIDTH, IMAGE_HEIGHT),
                     ..default()
                 }),
                 ..default()
             })
             .disable::<WinitPlugin>()
-            // `RenderPlugin::synchronous_pipeline_compilation`: bevy_render-0.20.1/src/lib.rs:164.
-            // Shaders compile before the first frame draws, so the screenshot never catches a
-            // frame drawn before its pipelines were ready.
             .set(RenderPlugin {
                 synchronous_pipeline_compilation: true,
                 ..default()
             }),
     )
-    // `ScheduleRunnerPlugin::run_loop`: bevy_app-0.20.1/src/schedule_runner.rs:64.
     .add_plugins(ScheduleRunnerPlugin::run_loop(FRAME_WAIT));
     app
 }

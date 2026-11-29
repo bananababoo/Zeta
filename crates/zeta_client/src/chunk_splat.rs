@@ -17,7 +17,6 @@
 //! It is the only input clutter placement reads, so its shape is a contract: change it only
 //! through the coordinator.
 
-use std::f64::consts::FRAC_PI_2;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
@@ -26,10 +25,10 @@ use bevy::image::{Image, ImageSampler};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use zeta_core::world::{
-    CHUNK_SIZE, ChunkCoord, CubeFace, FACE_TILES, GroundCover, GroundCoverInput, PlanetClimateMaps,
-    PlanetHeightmaps, PlanetTile, SHORE_DISTANCE_MAX_TILES, TileSample, ground_cover,
-    sample_climate, sample_fractal_detail_ft, sample_macro_elevation_ft, sample_tile,
-    shore_distances, step_tile, tile_to_unit_vec,
+    CHUNK_SIZE, ChunkCoord, CubeFace, GroundCover, GroundCoverInput, PlanetClimateMaps,
+    PlanetHeightmaps, PlanetTile, ROCK_MIN_SLOPE_STEP_FT, SHORE_DISTANCE_MAX_TILES,
+    TILES_PER_RADIAN, TileSample, ground_cover, sample_climate, sample_fractal_detail_ft,
+    sample_macro_elevation_ft, sample_tile, shore_distances, step_tile, tile_to_unit_vec,
 };
 
 use crate::planet_region::{RegionBounds, polygon_alpha};
@@ -48,94 +47,61 @@ pub const CHUNK_TILE_COUNT: usize = CHUNK_TILES * CHUNK_TILES;
 /// Smallest on-screen tile size in pixels at which chunks draw through the splat material;
 /// below it overview zoom uses the color raster path (`PlanetCameraFocus::sera_coast` uses `3.0`).
 pub const SPLAT_MIN_TILE_PIXELS: f32 = 2.5;
-/// Control texels per tile as an index.
 const TEXELS_PER_TILE: usize = SPLAT_PIXELS_PER_TILE as usize;
-/// Control texels per tile as a signed coordinate.
 const TEXELS_PER_TILE_I64: i64 = SPLAT_PIXELS_PER_TILE as i64;
 /// Control map side in texels: 8 texels per tile plus a 1-texel halo on each side.
 pub const CONTROL_SIDE: usize = CHUNK_TILES * TEXELS_PER_TILE + 2;
-/// Sub-tile shade texels per tile side (`2.5`-foot shade texels capture canopy sunbeams, cliff
-/// crevices, and shoreline wetness smoothly).
 const SHADE_PIXELS_PER_TILE: usize = 2;
 /// Shade map side in texels: 2 texels per tile plus a 1-texel halo on each side.
 pub const SHADE_SIDE: usize = CHUNK_TILES * SHADE_PIXELS_PER_TILE + 2;
-/// Coarse control-field lattice step in control texels (`4` texels = `0.5` tiles), keeping 3D
-/// sphere-space warp and variant evaluation fast while preserving exact chunk-border parity.
 const COARSE_STEP_TEXELS: i64 = 4;
-/// Side of the per-chunk coarse field grid (`64 * 2 + 3 = 131`, covering `-1..=512` control
-/// texels with zero boundary clamping).
 const COARSE_SIDE: usize = (CHUNK_TILES * TEXELS_PER_TILE) / 4 + 3;
-/// Cover grid halo in tiles: wide enough for the `4x4` smooth cover kernel plus `±1.4`-tile
-/// 3D border warp and the 1-texel control halo without clamping at the window edge.
 const COVER_HALO_TILES: u32 = 5;
-/// [`COVER_HALO_TILES`] as an index.
 const COVER_HALO: usize = COVER_HALO_TILES as usize;
-/// Cover grid side in tiles: chunk tiles plus [`COVER_HALO`] on each side.
 const COVER_SIDE: usize = CHUNK_TILES + 2 * COVER_HALO;
-/// Continuous elevation sub-window side (`COVER_SIDE` plus a 1-tile ring for 3x3 Sobel normals).
 const ELEVATION_WINDOW_SIDE: usize = COVER_SIDE + 2;
-/// Padding that makes [`shore_distances`] exact inside the cover grid.
 const SHORE_PAD: usize = SHORE_DISTANCE_MAX_TILES as usize;
-/// Side of the sampled tile window: cover grid plus shore padding on each side.
 const WINDOW_SIDE: usize = COVER_SIDE + 2 * SHORE_PAD;
-/// Tiles between the window's top-left tile and the chunk origin tile.
 const WINDOW_OFFSET: i64 = COVER_HALO_TILES as i64 + SHORE_DISTANCE_MAX_TILES as i64;
-/// Steep tactical step threshold (in feet) at which exposed rock ledges get sculptural crevice
-/// ambient occlusion (`ground.rs` `ROCK_MIN_SLOPE_STEP_FT`); gentler slopes shade smoothly.
-const ROCK_LEDGE_MIN_STEP_FT: i32 = 10;
-/// Tiles per radian of arc at a cube-face center (`FACE_TILES` spans `pi / 2`).
-const TILES_PER_RADIAN: f64 = FACE_TILES as f64 / FRAC_PI_2;
-/// Dappled forest canopy octave feature diameters (in tiles) and weights: clearing vs grove,
-/// tree-crown shadow pools, and fine branch-gap sunbeams.
 const CANOPY_OCTAVES: [(f64, f32, u64); 3] = [
     (14.0, 0.50, 0x6361_6E6F_7079_0101),
     (5.5, 0.32, 0x6361_6E6F_7079_0202),
     (2.2, 0.18, 0x6361_6E6F_7079_0303),
 ];
-/// 3D sphere-space border warp octaves: feature diameter in tiles, amplitude in tiles, and seed.
 const WARP_SPHERE_OCTAVES: [(f64, f32, u64); 3] = [
     (7.5, 0.90, 0x7370_6c61_7477_0101),
     (2.4, 0.36, 0x7370_6c61_7477_0202),
     (0.9, 0.14, 0x7370_6c61_7477_0303),
 ];
-/// 3D sphere-space per-cover edge score octaves: feature diameter in tiles and score amplitude.
+const _: () = {
+    assert!(
+        COVER_HALO_TILES >= 5,
+        "COVER_HALO_TILES must cover the 4x4 B-spline kernel, border warp amplitude, and 1-texel control halo"
+    );
+};
 const EDGE_SPHERE_OCTAVES: [(f64, f32); 2] = [(3.2, 0.22), (1.1, 0.10)];
-/// Seed base of per-cover 3D edge noise.
 const EDGE_NOISE_SALT: u64 = 0x7370_6c61_7465_6401;
-/// Score gap below the leading cover over which a cover's weight falls from 1 to 0.
 const LAND_EDGE_SOFTNESS: f32 = 0.58;
-/// Crisper score gap right along the land-water shoreline so water stays aligned with passability.
 const SHORE_EDGE_SOFTNESS: f32 = 0.20;
-/// Seed for subtle shoreline wetness edge scalloping on the unit sphere.
 const SHORE_WET_SEED: u64 = 0x7368_6F72_6577_6574;
-/// Seed for subtle ocean shoal / swell variation on the unit sphere.
 const WATER_SHOAL_SEED: u64 = 0x7761_7465_7273_686F;
-/// Shade tint of dry land (moisture 0) and wet land (moisture 1).
 const DRY_TINT: [f32; 3] = [1.03, 1.00, 0.93];
 const WET_TINT: [f32; 3] = [0.95, 1.02, 0.99];
-/// Deep mossy grove shade tint and warm golden clearing sunbeam tint under forest canopy.
 const CANOPY_SHADOW_TINT: [f32; 3] = [0.29, 0.41, 0.35];
 const CANOPY_SUN_TINT: [f32; 3] = [1.35, 1.27, 1.03];
-/// Subtle open-sky cloud and sun-patch tint for meadows, savannas, and open terrain.
 const OPEN_CLOUD_TINT: [f32; 3] = [0.92, 0.94, 0.99];
 const OPEN_SUN_TINT: [f32; 3] = [1.08, 1.06, 0.99];
-/// Glacial ice-blue drift shadow and warm sunlit snow crest tints so snowfields stay sculpted
-/// and colorful instead of clipping to flat white.
 const SNOW_SHADOW_TINT: [f32; 3] = [0.62, 0.74, 0.95];
 const SNOW_SUN_TINT: [f32; 3] = [0.96, 0.95, 0.92];
-/// Sun-baked warm sandstone/ochre bedrock tint on non-freezing arid exposed rock escarpments.
 const ARID_ROCK_TINT: [f32; 3] = [1.34, 0.96, 0.68];
-/// Seeds for open-sky cloud patches and wind-sculpted snowdrift shading on the unit sphere.
 const OPEN_SKY_SEED: u64 = 0x6F70_656E_736B_7901;
 const SNOW_DRIFT_SEED: u64 = 0x736E_6F77_6472_6674;
-/// Damp shoreline darkening multiplier right at the water's edge.
 const WET_SHORE_TINT: [f32; 3] = [0.76, 0.78, 0.81];
-/// Water bathymetry tint stops: littoral surf, coastal cerulean shelf, deep ocean sapphire.
 const SHALLOW_SURF_TINT: [f32; 3] = [0.95, 1.02, 1.02];
 const COASTAL_SHELF_TINT: [f32; 3] = [0.85, 0.93, 1.00];
 const DEEP_OCEAN_TINT: [f32; 3] = [0.70, 0.80, 0.94];
-/// A tile counts as region painted when its painted coverage reaches this value.
-const REGION_PAINTED_MIN: f32 = 0.5;
+/// Minimum authored region painted coverage at which a tile counts as region-painted.
+pub(crate) const REGION_PAINTED_MIN: f32 = 0.5;
 
 /// Ground facts of the 64×64 tiles of 1 streamed chunk.
 ///
@@ -270,9 +236,6 @@ pub struct RectSplat {
 /// world.
 #[must_use]
 pub fn splat_texture(data: Vec<u8>, size: UVec2, sampler: ImageSampler) -> Image {
-    // `Image::new`: bevy_image-0.20.1/src/image.rs:1123.
-    // `TextureFormat::Rgba8Unorm`: wgpu-types-30.0.2/src/texture/format.rs:185.
-    // `RenderAssetUsages::RENDER_WORLD`: bevy_asset-0.20.1/src/render_asset.rs:34.
     let mut image = Image::new(
         Extent3d {
             width: size.x,
@@ -733,14 +696,12 @@ fn sobel_elevation_gradient(elevations: &[f64], center: usize) -> (f64, f64) {
     (slope_east, slope_south)
 }
 
-/// Sculptural crevice ambient occlusion exclusively on steep exposed rock (`slope_step_ft >= 10`),
-/// keeping walkable hillsides completely free of contour striping.
 fn steep_rock_crevice_ao(
     sample: TileSample,
     slope_step_ft: i32,
     neighbors: [TileSample; 4],
 ) -> f32 {
-    if sample.is_water || slope_step_ft < ROCK_LEDGE_MIN_STEP_FT {
+    if sample.is_water || slope_step_ft < ROCK_MIN_SLOPE_STEP_FT {
         return 0.0;
     }
     let rise_ft = neighbors
@@ -931,7 +892,6 @@ fn land_shade_rgb(sample: &TileShadeSample, unpainted: f32) -> [f32; 3] {
         [1.0; 3]
     };
 
-    // Multi-scale open-sky cloud and micro-undulation relief keeps meadows, savannas, and beaches sculpted.
     let open_strength = (1.0 - canopy_strength) * unpainted * (1.0 - snow);
     let open_tint = if open_strength > 0.001 {
         let cloud = 0.30
@@ -963,7 +923,6 @@ fn land_shade_rgb(sample: &TileShadeSample, unpainted: f32) -> [f32; 3] {
         [1.0; 3]
     };
 
-    // Glacial blue drift shadows and controlled exposure prevent snowfields from clipping white.
     let snow_tint = if snow > 0.001 {
         let drift = 0.62
             * sphere_noise_signed(sample.unit_vec, TILES_PER_RADIAN / 9.0, SNOW_DRIFT_SEED)
@@ -1087,9 +1046,9 @@ fn bspline_weights(param: f32) -> [f32; 4] {
     ]
 }
 
-/// Gathers normalized cover scores around control texel `(rel_x, rel_y)`, using a crisp `2x2`
-/// coastline check (keeping water/land aligned to tile passability) and a smooth `4x4` cubic
-/// B-spline kernel within land or within water.
+/// Gathers normalized `4x4` cubic B-spline cover scores around control texel `(rel_x, rel_y)`,
+/// detecting land-water shorelines over the `2x2` neighbor footprint so coastlines curve smoothly
+/// with reduced warp (`0.42` tiles) without straying across tile passability.
 fn gather_cover_scores(
     cover: &[CoverCell],
     (rel_x, rel_y): (i64, i64),
@@ -1135,9 +1094,6 @@ fn gather_cover_scores(
     let mut scores = [0.0_f32; GroundCover::ALL.len()];
     let mut seen = [false; GroundCover::ALL.len()];
     if mixed_shoreline {
-        // Use a `4x4` cubic B-spline with gentle `0.42`-tile warp along shorelines so diagonal
-        // coastlines curve smoothly without `1`-tile sawtooth steps while staying aligned to
-        // tile passability.
         let smooth_shore_shift = fraction + warp * 0.42 - Vec2::splat(0.5);
         let s_floor = smooth_shore_shift.floor();
         let s_blend = smooth_shore_shift - s_floor;
@@ -1459,7 +1415,11 @@ mod tests {
                     let fu = (f64::from(px) + 0.5) / res_f64 * 2.0 - 1.0;
                     let ft = elev_fn(face_uv_to_unit_vec(face, fu, fv));
                     let encoded = (ft + f64::from(SEA_LEVEL_U16)).round().clamp(0.0, 65_535.0);
-                    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                    #[expect(
+                        clippy::cast_possible_truncation,
+                        clippy::cast_sign_loss,
+                        reason = "encoded is rounded and clamped into [0.0, 65_535.0]"
+                    )]
                     samples.push(encoded as u16);
                 }
             }
@@ -1507,8 +1467,6 @@ mod tests {
         bake.shade[offset..offset + 4].try_into().expect("4 bytes")
     }
 
-    /// A square region covering `width x height` tiles at `(offset_x, offset_y)` inside `coord`,
-    /// painted with 1 rect layer.
     fn rect_region_at(
         palette: &TerrainPalette,
         coord: ChunkCoord,
