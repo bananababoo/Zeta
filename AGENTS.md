@@ -114,8 +114,8 @@ Update this list as milestones finish or new work is added. Each milestone build
 5. **Milestone 5 — Moderation, Sprites & Voice (`docs/architecture/technical_architecture.md` Sections 1–3):**
    - Automated AI output filter + player report button, curated sprite library + background sprite generation, and proximity voice controls.
 6. **Terrain: Climate, Blended Ground & Clutter (`docs/architecture/world_geography.md` Sections 3–6):** built; awaiting a Game Director playtest.
-   - Climate face maps (regenerate with `tools/build_climate_faces.py`; needs numpy, Pillow, scipy), `ground_cover` in `zeta_core`, splat-composited chunks from `assets/terrain/palette.json`, authored regions blended into chunks, and client-only clutter from `assets/terrain/clutter.json`.
-   - Known limits: variant/edge noise is salted per cube face, so the pattern can change at a face edge; the overview zoom still draws flat raster colors.
+   - Climate face maps (regenerate with `tools/build_climate_faces.py`; needs numpy, Pillow, scipy), `ground_cover` in `zeta_core`, 3D sphere-continuous splat-composited chunks from 30 seamless textures in `assets/terrain/palette.json` (`tools/curate_terrain_assets.py`), authored regions blended into chunks, and 4-tier (`decal`, `understory`, `prop`, `canopy`) atlas-batched client clutter from `assets/terrain/clutter.json` verified across 20 scenes with `tools/verify_biomes.py`.
+   - Known limits: extreme overview zoom below `SPLAT_MIN_TILE_PIXELS` draws flat raster colors.
    - Later: clutter as server obstacles (3B), biome override ids in the climate alpha channel (none decided yet).
 7. **Elevation (agreed direction; revisit when the map is built, not before):**
    - Ground height per tile in 5 ft steps, plus surface entities you can stand on (bridges, floors) with their own height.

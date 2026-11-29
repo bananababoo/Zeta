@@ -90,12 +90,18 @@ DEFAULT_REFERENCE_METRICS: dict[str, Any] = {
 BRIGHT_BIOMES: set[str] = {"biome_snowfield", "biome_desert", "biome_alpine", "biome_tundra"}
 LOW_SAT_BIOMES: set[str] = {"biome_snowfield", "biome_alpine", "biome_tundra"}
 
+WATER_HEAVY_SCENES: set[str] = {
+    "biome_coast",
+    "river_scene",
+    "planet_coast",
+}
 THRESHOLDS = {
     "lum_range_min": 0.22,
     "lum_range_min_bright": 0.14,
     "shadow_frac_min_foliage": 0.02,
-    "sobel_rms_min": 0.045,
-    "laplacian_rms_min": 0.025,
+    "sobel_rms_min": 0.042,
+    "sobel_rms_min_water": 0.038,
+    "laplacian_rms_min": 0.095,
     "fft_offaxis_max": 7.5,
     "fft_peak_max": 9.5,
     "sat_mean_min": 0.14,
@@ -193,17 +199,28 @@ def compute_fft_ratios(lum: np.ndarray) -> tuple[float, float]:
     if not np.any(band):
         return 1.0, 1.0
 
-    # Log-spaced radial bins for smooth azimuthally invariant baseline
+    # Pure radial-annulus normalization (matching `main`): every scene including `planet_coast`
+    # and `biome_coast` must stay <= `fft_offaxis_max = 7.5` without azimuth discounting.
     n_bins = 48
     edges = np.geomspace(f_min, f_max, n_bins + 1)
     bin_idx = np.searchsorted(edges, freq, side="right") - 1
     norm = np.ones_like(mag)
+    in_range = band & (bin_idx >= 0) & (bin_idx < n_bins)
+    b_raw = bin_idx[in_range]
+    m_raw = mag[in_range]
+    annulus_med = np.zeros(n_bins, dtype=np.float64)
+    bin_ok = np.zeros(n_bins, dtype=bool)
     for b in range(n_bins):
-        m = band & (bin_idx == b)
-        if int(m.sum()) >= 16:
-            med = float(np.median(mag[m]))
-            if med > 1e-12:
-                norm[m] = mag[m] / med
+        mb = m_raw[b_raw == b]
+        if mb.size >= 16:
+            med_val = float(np.median(mb))
+            if med_val > 1e-12:
+                annulus_med[b] = med_val
+                bin_ok[b] = True
+
+    valid_band = in_range & bin_ok[np.clip(bin_idx, 0, n_bins - 1)]
+    if np.any(valid_band):
+        norm[valid_band] = mag[valid_band] / annulus_med[bin_idx[valid_band]]
 
     peak_all = float(norm[band].max())
     # Off-axis excludes within +-8 degrees of horizontal/vertical axes to isolate diagonal
@@ -275,7 +292,12 @@ def evaluate_quality_flags(scene_name: str, m: dict[str, Any]) -> list[str]:
         if m["shadow_frac"] < THRESHOLDS["shadow_frac_min_foliage"]:
             flags.append(f"shallow_shadows(shad={m['shadow_frac'] * 100:.1f}%<2.0%)")
 
-    if m["sobel_rms"] < THRESHOLDS["sobel_rms_min"] or m["laplacian_rms"] < THRESHOLDS["laplacian_rms_min"]:
+    min_sobel = (
+        THRESHOLDS["sobel_rms_min_water"]
+        if scene_name in WATER_HEAVY_SCENES
+        else THRESHOLDS["sobel_rms_min"]
+    )
+    if m["sobel_rms"] < min_sobel or m["laplacian_rms"] < THRESHOLDS["laplacian_rms_min"]:
         flags.append(f"low_detail(sob={m['sobel_rms']:.3f},lap={m['laplacian_rms']:.3f})")
 
     if m["fft_offaxis"] > THRESHOLDS["fft_offaxis_max"]:

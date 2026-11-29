@@ -26,7 +26,7 @@ Every ground clutter, understory, prop, and canopy sprite in `assets/terrain/clu
 | `canopy_temperate_billow_b.png` | `canopy` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `decal_clover_lush_a.png` | `decal` | Maptool Backgrounds, Enviroment/Overlays/Clover |
 | `decal_coastal_shells.png` | `decal` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
-| `decal_ice_fractured.png` | `decal` | Maptool Backgrounds, Enviroment/Overlays/Ice |
+| `decal_ice_fractured.png` | `decal` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `decal_leaf_litter_humus.png` | `decal` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `decal_leaves_autumn_a.png` | `decal` | Maptool Backgrounds, Enviroment/Overlays/Leaves |
 | `decal_leaves_russet_b.png` | `decal` | Maptool Backgrounds, Enviroment/Overlays/Leaves |
@@ -55,13 +55,13 @@ Every ground clutter, understory, prop, and canopy sprite in `assets/terrain/clu
 | `prop_boulder_sandstone_crag_b.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_boulder_sandstone_mesa_a.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_boulder_slate_dark.png` | `prop` | Maptool Backgrounds, Enviroment/Rocky/Large |
-| `prop_boulder_snow_cluster.png` | `prop` | Maptool Backgrounds, Enviroment/Rocky/Snow |
+| `prop_boulder_snow_cluster.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_boulder_snow_crag_a.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_boulder_stepped_mossy_b.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_boulder_stepped_slate_a.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
-| `prop_log_deadwood.png` | `prop` | Maptool Backgrounds, Enviroment/Plants/Dead/Fallen |
+| `prop_log_deadwood.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_log_hollow_mossy_b.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
-| `prop_log_mossy_bark.png` | `prop` | Maptool Backgrounds, Enviroment/Plants/Dead/Fallen |
+| `prop_log_mossy_bark.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_log_mossy_fallen_a.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_log_mossy_forked.png` | `prop` | Maptool Backgrounds, Enviroment/Plants/Dead/Fallen |
 | `prop_stones_cairn_pile.png` | `prop` | Maptool Backgrounds, Enviroment/Rocky/Cluster |
