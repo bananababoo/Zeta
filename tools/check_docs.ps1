@@ -9,8 +9,8 @@ $repo = Split-Path $root -Parent
 $banned = 'e\.g\.', 'i\.e\.', 'etc\.', '\bPC\b', '\bID\b', '\bUI\b', '\bspec\b', 'combat bubble', 'turn bubble', 'snapshots',
     '(?i)\bseamless', '(?i)\borganic', '(?i)\bgenuine', '(?i)\brobust', '(?i)\bleverag', '(?i)\bensur', '(?i)\bguarantee',
     '(?i)\bcrucial', '(?i)\bdelve', '(?i)rather than', '(?i)single source of truth'
-# Folders the specification reserves before they exist (Section 4, Paths).
-$reserved = 'lore', 'lore/', 'crates', 'crates/', 'n/a'
+# Folders the specification reserves before they exist (Section 4, Paths), plus gitignored assets/library/.
+$reserved = 'lore', 'lore/', 'crates', 'crates/', 'assets/library', 'assets/library/', 'n/a'
 
 $report = @()
 $failed = $false
