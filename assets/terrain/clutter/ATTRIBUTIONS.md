@@ -55,7 +55,7 @@ Every ground clutter, understory, prop, and canopy sprite in `assets/terrain/clu
 | `prop_boulder_sandstone_crag_b.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_boulder_sandstone_mesa_a.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_boulder_slate_dark.png` | `prop` | Maptool Backgrounds, Enviroment/Rocky/Large |
-| `prop_boulder_snow_cluster.png` | `prop` | Maptool Backgrounds, Enviroment/Rocky/Snow |
+| `prop_boulder_snow_cluster.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_boulder_snow_crag_a.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_boulder_stepped_mossy_b.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `prop_boulder_stepped_slate_a.png` | `prop` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |

@@ -7506,30 +7506,24 @@
         },
         {
           "tier": "decal",
-          "density": 0.62,
-          "cell_step_tiles": 2,
-          "cluster_strength": 0.42,
+          "density": 0.42,
+          "cell_step_tiles": 3,
+          "cluster_strength": 0.38,
           "cluster_scale_tiles": 18.0,
           "cluster_seed_offset": 982,
-          "rotatable": true,
-          "allow_flip_x": true,
-          "tint_variation": 0.06,
-          "shadow_alpha": 0.18,
-          "shadow_offset_tiles": [
-            0.09,
-            0.12
-          ],
+          "rotatable": false,
+          "allow_flip_x": false,
+          "allow_flip_y": false,
+          "tint_variation": 0.04,
+          "shadow_alpha": 0.0,
           "sprites": [
             {
               "texture": "terrain/clutter/decal_snowdrift_wind.png",
               "weight": 6,
-              "min_size_tiles": 1.45,
-              "max_size_tiles": 2.55,
-              "shadow_alpha": 0.18,
-              "shadow_offset_tiles": [
-                0.09,
-                0.12
-              ]
+              "min_size_tiles": 1.8,
+              "max_size_tiles": 3.2,
+              "rotatable": false,
+              "shadow_alpha": 0.0
             }
           ]
         },
@@ -7623,30 +7617,24 @@
         },
         {
           "tier": "decal",
-          "density": 0.62,
-          "cell_step_tiles": 2,
-          "cluster_strength": 0.42,
+          "density": 0.42,
+          "cell_step_tiles": 3,
+          "cluster_strength": 0.38,
           "cluster_scale_tiles": 18.0,
           "cluster_seed_offset": 982,
-          "rotatable": true,
-          "allow_flip_x": true,
-          "tint_variation": 0.06,
-          "shadow_alpha": 0.18,
-          "shadow_offset_tiles": [
-            0.09,
-            0.12
-          ],
+          "rotatable": false,
+          "allow_flip_x": false,
+          "allow_flip_y": false,
+          "tint_variation": 0.04,
+          "shadow_alpha": 0.0,
           "sprites": [
             {
               "texture": "terrain/clutter/decal_snowdrift_wind.png",
               "weight": 6,
-              "min_size_tiles": 1.45,
-              "max_size_tiles": 2.55,
-              "shadow_alpha": 0.18,
-              "shadow_offset_tiles": [
-                0.09,
-                0.12
-              ]
+              "min_size_tiles": 1.8,
+              "max_size_tiles": 3.2,
+              "rotatable": false,
+              "shadow_alpha": 0.0
             }
           ]
         },
