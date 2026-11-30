@@ -4,7 +4,7 @@ Every ground clutter, understory, prop, and canopy sprite in `assets/terrain/clu
 
 | File | Tier | Source / License Attribution |
 |---|---|---|
-| `canopy_broadleaf_crown_a.png` | `canopy` | Maptool Backgrounds, Enviroment/Plants/Warm/Trees/Baobab |
+| `canopy_broadleaf_crown_a.png` | `canopy` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `canopy_deadwood_snag_a.png` | `canopy` | Maptool Backgrounds, Enviroment/Plants/Cold/Trees |
 | `canopy_deadwood_snag_b.png` | `canopy` | Maptool Backgrounds, Enviroment/Plants/Dead/Trees |
 | `canopy_gnarled_roots_a.png` | `canopy` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
@@ -37,7 +37,7 @@ Every ground clutter, understory, prop, and canopy sprite in `assets/terrain/clu
 | `decal_moss_pillow_cluster.png` | `decal` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `decal_mushrooms_boletes.png` | `decal` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `decal_mushrooms_toadstools.png` | `decal` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
-| `decal_pebbles_grey.png` | `decal` | Maptool Backgrounds, Enviroment/Rocky/Cluster |
+| `decal_pebbles_grey.png` | `decal` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `decal_pine_needles_cones.png` | `decal` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `decal_snowdrift_wind.png` | `decal` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `decal_swamp_duckweed.png` | `decal` | Maptool Backgrounds, Enviroment/Plants/Water/Plants |
@@ -74,14 +74,14 @@ Every ground clutter, understory, prop, and canopy sprite in `assets/terrain/clu
 | `red_flower_jhd_c.png` | `decal` | Maptool Backgrounds, Enviroment/Plants/Flowers |
 | `rock1sm.png` | `decal` | Maptool Backgrounds, Enviroment/Rocky/Generic |
 | `rock3s.png` | `decal` | Maptool Backgrounds, Enviroment/Rocky/Generic |
-| `stones_dotw_tan_gt_lrk.png` | `decal` | Maptool Backgrounds, Enviroment/Rocky/Cluster |
+| `stones_dotw_tan_gt_lrk.png` | `decal` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `understory_agave_spiky.png` | `understory` | Maptool Objects, N Bushes plants stuff/Plant 14 |
 | `understory_bracken_bed_b.png` | `understory` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `understory_cattail_sedge_a.png` | `understory` | Maptool Backgrounds, Enviroment/Plants/Water/Plants |
 | `understory_coastal_driftwood.png` | `understory` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `understory_desert_cactus_barrel.png` | `understory` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `understory_desert_prickly_pear.png` | `understory` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
-| `understory_dune_grass_a.png` | `understory` | Maptool Backgrounds, Enviroment/Plants/Temperate/Brush |
+| `understory_dune_grass_a.png` | `understory` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `understory_fern_fronds_a.png` | `understory` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `understory_fern_lush_b.png` | `understory` | Maptool Objects, N Bushes plants stuff/Fern 02 |
 | `understory_fern_spread_c.png` | `understory` | Maptool Objects, N Bushes plants stuff/Fern big 02 |
@@ -89,9 +89,9 @@ Every ground clutter, understory, prop, and canopy sprite in `assets/terrain/clu
 | `understory_jungle_broadleaf_a.png` | `understory` | Maptool Objects, N Bushes plants stuff/Elephant ear 01 |
 | `understory_jungle_broadleaf_b.png` | `understory` | Maptool Objects, N Bushes plants stuff/Elephant ear 01 |
 | `understory_scrub_dry_a.png` | `understory` | Maptool Backgrounds, Enviroment/Plants/Warm/Brush |
-| `understory_shrub_berry_flower.png` | `understory` | Maptool Backgrounds, Enviroment/Plants/Flowers |
+| `understory_shrub_berry_flower.png` | `understory` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `understory_shrub_woodland_a.png` | `understory` | Maptool Objects, N Trees/Baobab 01 |
-| `understory_shrub_woodland_b.png` | `understory` | Maptool Backgrounds, Enviroment/Plants/Temperate/Brush |
+| `understory_shrub_woodland_b.png` | `understory` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `understory_shrub_woodland_c.png` | `understory` | Maptool Objects, N Bushes plants stuff/bush4 |
 | `understory_swamp_cattails_b.png` | `understory` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |
 | `understory_tundra_heather.png` | `understory` | Procedural painterly synthesis (`tools/curate_terrain_assets.py`), CC0 1.0 |

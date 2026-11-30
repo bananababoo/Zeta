@@ -87,7 +87,7 @@
     {
       "id": "swamp",
       "texture": "terrain/palette/swamp.png",
-      "tiles_per_repeat": 5,
+      "tiles_per_repeat": 8,
       "ground_cover": "swamp",
       "clutter": true
     },
@@ -150,14 +150,14 @@
     {
       "id": "rock_snow",
       "texture": "terrain/palette/rock_snow.png",
-      "tiles_per_repeat": 4,
+      "tiles_per_repeat": 6,
       "ground_cover": "snow",
       "clutter": true
     },
     {
       "id": "snow",
       "texture": "terrain/palette/snow.png",
-      "tiles_per_repeat": 4,
+      "tiles_per_repeat": 6,
       "ground_cover": "snow",
       "clutter": true
     },
@@ -170,35 +170,35 @@
     {
       "id": "sand_beach",
       "texture": "terrain/palette/sand_beach.png",
-      "tiles_per_repeat": 4,
+      "tiles_per_repeat": 5,
       "ground_cover": "beach",
       "clutter": true
     },
     {
       "id": "beach_wet",
       "texture": "terrain/palette/beach_wet.png",
-      "tiles_per_repeat": 4,
+      "tiles_per_repeat": 5,
       "ground_cover": "beach",
       "clutter": true
     },
     {
       "id": "sand_desert",
       "texture": "terrain/palette/sand_desert.png",
-      "tiles_per_repeat": 4,
+      "tiles_per_repeat": 6,
       "ground_cover": "desert_sand",
       "clutter": true
     },
     {
       "id": "sand_dunes",
       "texture": "terrain/palette/sand_dunes.png",
-      "tiles_per_repeat": 5,
+      "tiles_per_repeat": 7,
       "ground_cover": "desert_sand",
       "clutter": true
     },
     {
       "id": "water_ocean",
       "texture": "terrain/palette/water_ocean.png",
-      "tiles_per_repeat": 12,
+      "tiles_per_repeat": 8,
       "ground_cover": "deep_water",
       "clutter": false
     },

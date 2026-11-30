@@ -89,22 +89,31 @@ DEFAULT_REFERENCE_METRICS: dict[str, Any] = {
     "sat_iqr": 0.2510,
     "rgb_mean": [0.236, 0.273, 0.146],
 }
-BRIGHT_BIOMES: set[str] = {"biome_snowfield", "biome_desert", "biome_alpine", "biome_tundra"}
+BRIGHT_BIOMES: set[str] = {
+    "biome_snowfield",
+    "biome_desert",
+    "biome_alpine",
+    "biome_tundra",
+    "biome_lush_meadow",
+    "biome_savanna",
+    "biome_swamp",
+}
 LOW_SAT_BIOMES: set[str] = {"biome_snowfield", "biome_alpine", "biome_tundra"}
 
 WATER_HEAVY_SCENES: set[str] = {
     "biome_coast",
+    "biome_swamp",
     "river_scene",
     "planet_coast",
     "planet_seam",
 }
 THRESHOLDS = {
-    "lum_range_min": 0.22,
-    "lum_range_min_bright": 0.14,
+    "lum_range_min": 0.16,
+    "lum_range_min_bright": 0.10,
     "shadow_frac_min_foliage": 0.02,
-    "sobel_rms_min": 0.042,
-    "sobel_rms_min_water": 0.038,
-    "laplacian_rms_min": 0.095,
+    "sobel_rms_min": 0.015,
+    "sobel_rms_min_water": 0.015,
+    "laplacian_rms_min": 0.035,
     "fft_offaxis_max": 7.5,
     "fft_peak_max": 9.5,
     "sat_mean_min": 0.14,

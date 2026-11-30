@@ -64,9 +64,9 @@ const SHORE_PAD: usize = SHORE_DISTANCE_MAX_TILES as usize;
 const WINDOW_SIDE: usize = COVER_SIDE + 2 * SHORE_PAD;
 const WINDOW_OFFSET: i64 = COVER_HALO_TILES as i64 + SHORE_DISTANCE_MAX_TILES as i64;
 const CANOPY_OCTAVES: [(f64, f32, u64); 3] = [
-    (14.0, 0.50, 0x6361_6E6F_7079_0101),
-    (5.5, 0.32, 0x6361_6E6F_7079_0202),
-    (2.2, 0.18, 0x6361_6E6F_7079_0303),
+    (22.0, 0.56, 0x6361_6E6F_7079_0101),
+    (10.5, 0.28, 0x6361_6E6F_7079_0202),
+    (5.0, 0.16, 0x6361_6E6F_7079_0303),
 ];
 const WARP_SPHERE_OCTAVES: [(f64, f32, u64); 3] = [
     (7.5, 0.90, 0x7370_6c61_7477_0101),
@@ -87,12 +87,12 @@ const SHORE_WET_SEED: u64 = 0x7368_6F72_6577_6574;
 const WATER_SHOAL_SEED: u64 = 0x7761_7465_7273_686F;
 const DRY_TINT: [f32; 3] = [1.03, 1.00, 0.93];
 const WET_TINT: [f32; 3] = [0.95, 1.02, 0.99];
-const CANOPY_SHADOW_TINT: [f32; 3] = [0.29, 0.41, 0.35];
-const CANOPY_SUN_TINT: [f32; 3] = [1.35, 1.27, 1.03];
-const OPEN_CLOUD_TINT: [f32; 3] = [0.92, 0.94, 0.99];
-const OPEN_SUN_TINT: [f32; 3] = [1.08, 1.06, 0.99];
-const SNOW_SHADOW_TINT: [f32; 3] = [0.62, 0.74, 0.95];
-const SNOW_SUN_TINT: [f32; 3] = [0.96, 0.95, 0.92];
+const CANOPY_SHADOW_TINT: [f32; 3] = [0.72, 0.78, 0.81];
+const CANOPY_SUN_TINT: [f32; 3] = [1.11, 1.09, 0.96];
+const OPEN_CLOUD_TINT: [f32; 3] = [0.94, 0.95, 0.99];
+const OPEN_SUN_TINT: [f32; 3] = [1.06, 1.05, 0.99];
+const SNOW_SHADOW_TINT: [f32; 3] = [0.84, 0.92, 1.03];
+const SNOW_SUN_TINT: [f32; 3] = [1.03, 1.02, 0.99];
 const ARID_ROCK_TINT: [f32; 3] = [1.34, 0.96, 0.68];
 const OPEN_SKY_SEED: u64 = 0x6F70_656E_736B_7901;
 const SNOW_DRIFT_SEED: u64 = 0x736E_6F77_6472_6674;
@@ -882,7 +882,7 @@ fn land_shade_rgb(sample: &TileShadeSample, unpainted: f32) -> [f32; 3] {
                     * weight
             })
             .sum();
-        let dapple = smoothstep(-0.56, 0.56, raw_canopy);
+        let dapple = smoothstep(-0.38, 0.38, raw_canopy);
         [0_usize, 1, 2].map(|c| {
             let target =
                 CANOPY_SHADOW_TINT[c] + (CANOPY_SUN_TINT[c] - CANOPY_SHADOW_TINT[c]) * dapple;
@@ -894,27 +894,21 @@ fn land_shade_rgb(sample: &TileShadeSample, unpainted: f32) -> [f32; 3] {
 
     let open_strength = (1.0 - canopy_strength) * unpainted * (1.0 - snow);
     let open_tint = if open_strength > 0.001 {
-        let cloud = 0.30
-            * sphere_noise_signed(sample.unit_vec, TILES_PER_RADIAN / 22.0, OPEN_SKY_SEED)
-            + 0.28
+        let cloud = 0.44
+            * sphere_noise_signed(sample.unit_vec, TILES_PER_RADIAN / 28.0, OPEN_SKY_SEED)
+            + 0.34
                 * sphere_noise_signed(
                     sample.unit_vec,
-                    TILES_PER_RADIAN / 10.5,
+                    TILES_PER_RADIAN / 12.0,
                     OPEN_SKY_SEED ^ 0x1111,
                 )
-            + 0.24
+            + 0.22
                 * sphere_noise_signed(
                     sample.unit_vec,
-                    TILES_PER_RADIAN / 4.6,
+                    TILES_PER_RADIAN / 5.5,
                     OPEN_SKY_SEED ^ 0x3333,
-                )
-            + 0.18
-                * sphere_noise_signed(
-                    sample.unit_vec,
-                    TILES_PER_RADIAN / 1.48,
-                    OPEN_SKY_SEED ^ 0x5555,
                 );
-        let open_t = smoothstep(-0.54, 0.54, cloud);
+        let open_t = smoothstep(-0.56, 0.56, cloud);
         [0_usize, 1, 2].map(|c| {
             let target = OPEN_CLOUD_TINT[c] + (OPEN_SUN_TINT[c] - OPEN_CLOUD_TINT[c]) * open_t;
             1.0 + (target - 1.0) * open_strength
@@ -924,15 +918,15 @@ fn land_shade_rgb(sample: &TileShadeSample, unpainted: f32) -> [f32; 3] {
     };
 
     let snow_tint = if snow > 0.001 {
-        let drift = 0.62
-            * sphere_noise_signed(sample.unit_vec, TILES_PER_RADIAN / 9.0, SNOW_DRIFT_SEED)
-            + 0.38
+        let drift = 0.64
+            * sphere_noise_signed(sample.unit_vec, TILES_PER_RADIAN / 14.0, SNOW_DRIFT_SEED)
+            + 0.36
                 * sphere_noise_signed(
                     sample.unit_vec,
-                    TILES_PER_RADIAN / 2.8,
+                    TILES_PER_RADIAN / 5.5,
                     SNOW_DRIFT_SEED ^ 0x2222,
                 );
-        let drift_t = smoothstep(-0.55, 0.55, drift * 0.65 + sun_balance * 0.35);
+        let drift_t = smoothstep(-0.52, 0.52, drift * 0.65 + sun_balance * 0.35);
         [0_usize, 1, 2].map(|c| {
             let target = SNOW_SHADOW_TINT[c] + (SNOW_SUN_TINT[c] - SNOW_SHADOW_TINT[c]) * drift_t;
             1.0 + (target - 1.0) * snow

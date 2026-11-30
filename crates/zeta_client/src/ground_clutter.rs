@@ -36,6 +36,7 @@ use bevy::image::{
     TextureAtlasBuilder, TextureAtlasLayout, TextureAtlasPlugin,
 };
 use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use serde::Deserialize;
 use zeta_core::world::{
     CHUNK_SIZE, ClimateSample, FACE_TILES, GroundCoverInput, PlanetClimateMaps, PlanetHeightmaps,
@@ -69,6 +70,9 @@ pub const MAX_SHADOW_ALPHA: f32 = 0.85;
 /// Largest allowed companion drop shadow scale multiplier.
 pub const MAX_SHADOW_SCALE: f32 = 2.0;
 
+/// Largest allowed `cluster_threshold` for negative-space clearing islands (`[0.0, 0.95]`).
+pub const MAX_CLUSTER_THRESHOLD: f32 = 0.95;
+
 /// Default coherent grove/clearing feature diameter in 5-foot tiles when `cluster_scale_tiles` is omitted.
 pub const DEFAULT_CLUSTER_SCALE_TILES: f32 = 18.0;
 
@@ -84,7 +88,12 @@ pub const CLUTTER_LAYER_Z: f32 = 0.08;
 /// Most chunks whose clutter is rebuilt in 1 frame during asynchronous streaming.
 pub const MAX_CLUTTER_CHUNKS_PER_FRAME: usize = 6;
 
-const SHADOW_TINT_RGB: [f32; 3] = [0.02, 0.04, 0.03];
+const SHADOW_TINT_RGB: [f32; 3] = [0.03, 0.06, 0.05];
+/// Transparent border added on each side of a 2x-downsampled shadow image (`>= 3 * 6 = 18` px)
+/// so the 3-pass box blur never clips at the quad edge.
+const SHADOW_PENUMBRA_PAD_PX: u32 = 20;
+const SHADOW_BLUR_RADIUS_PX: usize = 6;
+const SHADOW_BLUR_PASSES: usize = 3;
 const ATLAS_INITIAL_SIZE: u32 = 512;
 /// Maximum pixel side of the packed clutter texture atlas (`wgpu` default 2D texture dimension
 /// limit is `8192`).
@@ -278,6 +287,9 @@ pub struct ClutterLayerRule {
     /// Strength in `[0, 1]` of 3D sphere-space grove/clearing probability modulation (`0` = uniform).
     #[serde(default)]
     pub cluster_strength: f32,
+    /// Sphere-cluster cutoff in `[0.0, 0.95]` at or below which spawn probability is `0.0` (`0.0` = disabled).
+    #[serde(default)]
+    pub cluster_threshold: f32,
     /// Characteristic grove/clearing diameter in 5-foot tiles (`> 0`).
     #[serde(default = "default_cluster_scale")]
     pub cluster_scale_tiles: f32,
@@ -299,6 +311,9 @@ pub struct ClutterLayerRule {
     /// Companion directional drop shadow alpha in `[0.0, 0.85]` (`0.0` disables shadows).
     #[serde(default)]
     pub shadow_alpha: f32,
+    /// Optional companion drop shadow sRGB tint `[r, g, b]` in `[0.0, 1.0]` (defaults to `[0.03, 0.06, 0.05]`).
+    #[serde(default)]
+    pub shadow_color: Option<[f32; 3]>,
     /// Shadow offset `[east_tiles, south_tiles]` in chunk world axes, never rotated by sprite Z angle.
     #[serde(default = "default_shadow_offset")]
     pub shadow_offset_tiles: [f32; 2],
@@ -339,6 +354,9 @@ pub struct ClutterSprite {
     /// Optional per-sprite override for [`ClutterLayerRule::shadow_alpha`].
     #[serde(default)]
     pub shadow_alpha: Option<f32>,
+    /// Optional per-sprite override for [`ClutterLayerRule::shadow_color`].
+    #[serde(default)]
+    pub shadow_color: Option<[f32; 3]>,
     /// Optional per-sprite override for [`ClutterLayerRule::shadow_offset_tiles`].
     #[serde(default)]
     pub shadow_offset_tiles: Option<[f32; 2]>,
@@ -477,6 +495,7 @@ impl ClutterRule {
                 min_elevation_ft: None,
                 max_elevation_ft: None,
                 cluster_strength: 0.0,
+                cluster_threshold: 0.0,
                 cluster_scale_tiles: DEFAULT_CLUSTER_SCALE_TILES,
                 cluster_seed_offset: 0,
                 rotatable: false,
@@ -484,6 +503,7 @@ impl ClutterRule {
                 allow_flip_y: false,
                 tint_variation: 0.0,
                 shadow_alpha: 0.0,
+                shadow_color: None,
                 shadow_offset_tiles: DEFAULT_SHADOW_OFFSET_TILES,
                 shadow_scale: DEFAULT_SHADOW_SCALE,
                 sprites: self.sprites.clone(),
@@ -553,6 +573,7 @@ impl ClutterLayerRule {
             None,
         )?;
         validate_unit_interval("cluster_strength", self.cluster_strength)?;
+        validate_cluster_threshold(self.cluster_threshold)?;
         if !self.cluster_scale_tiles.is_finite() || self.cluster_scale_tiles <= 0.0 {
             return Err(format!(
                 "cluster_scale_tiles {} must be finite and > 0",
@@ -560,6 +581,9 @@ impl ClutterLayerRule {
             ));
         }
         validate_tint_variation(self.tint_variation)?;
+        if let Some(color) = self.shadow_color {
+            validate_shadow_color(color)?;
+        }
         validate_shadow_params(
             self.shadow_alpha,
             self.shadow_offset_tiles,
@@ -646,6 +670,9 @@ impl ClutterSprite {
         if let Some(tint) = self.tint_variation {
             validate_tint_variation(tint).map_err(|e| format!("{}: {e}", self.texture))?;
         }
+        if let Some(color) = self.shadow_color {
+            validate_shadow_color(color).map_err(|e| format!("{}: {e}", self.texture))?;
+        }
         let shadow_alpha = self.shadow_alpha.unwrap_or(0.0);
         let shadow_offset = self
             .shadow_offset_tiles
@@ -678,6 +705,24 @@ fn validate_tint_variation(tint: f32) -> Result<(), String> {
         return Err(format!(
             "tint_variation {tint} is outside [0, {MAX_TINT_VARIATION}]"
         ));
+    }
+    Ok(())
+}
+
+fn validate_cluster_threshold(threshold: f32) -> Result<(), String> {
+    if !threshold.is_finite() || !(0.0..=MAX_CLUSTER_THRESHOLD).contains(&threshold) {
+        return Err(format!(
+            "cluster_threshold {threshold} is outside [0, {MAX_CLUSTER_THRESHOLD}]"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_shadow_color(color: [f32; 3]) -> Result<(), String> {
+    for channel in color {
+        if !channel.is_finite() || !(0.0..=1.0).contains(&channel) {
+            return Err(format!("shadow_color {color:?} has channel outside [0, 1]"));
+        }
     }
     Ok(())
 }
@@ -820,6 +865,8 @@ pub struct ClutterPlacement {
     pub tint_rgb: [f32; 3],
     /// Companion drop shadow opacity (`0.0` means no companion shadow is spawned).
     pub shadow_alpha: f32,
+    /// Companion drop shadow sRGB tint `[r, g, b]` in `[0.0, 1.0]`.
+    pub shadow_color: [f32; 3],
     /// Companion drop shadow offset `[east_tiles, south_tiles]` in chunk world axes.
     pub shadow_offset_tiles: Vec2,
     /// Companion drop shadow scale multiplier relative to `size_tiles`.
@@ -918,19 +965,7 @@ fn evaluate_layer_placement(
     if spawn_roll >= max_chance {
         return None;
     }
-
-    let chance = if strength > 0.0 {
-        let grove = sphere_cluster_unit(
-            input.unit_dir,
-            layer.cluster_scale_tiles,
-            layer.cluster_seed_offset,
-        );
-        let factor = 1.0 + strength * (2.0 * grove - 1.0);
-        (base_chance * factor).clamp(0.0, 1.0)
-    } else {
-        base_chance.clamp(0.0, 1.0)
-    };
-    if spawn_roll >= chance {
+    if spawn_roll >= evaluate_cluster_chance(layer, base_chance, strength, input.unit_dir) {
         return None;
     }
 
@@ -966,6 +1001,10 @@ fn evaluate_layer_placement(
     let allow_flip_y = sprite.allow_flip_y.unwrap_or(layer.allow_flip_y);
     let tint_variation = sprite.tint_variation.unwrap_or(layer.tint_variation);
     let shadow_alpha = sprite.shadow_alpha.unwrap_or(layer.shadow_alpha);
+    let shadow_color = sprite
+        .shadow_color
+        .or(layer.shadow_color)
+        .unwrap_or(SHADOW_TINT_RGB);
     let shadow_offset = sprite
         .shadow_offset_tiles
         .unwrap_or(layer.shadow_offset_tiles);
@@ -992,10 +1031,44 @@ fn evaluate_layer_placement(
         flip_y,
         tint_rgb,
         shadow_alpha,
+        shadow_color,
         shadow_offset_tiles: Vec2::from_array(shadow_offset),
         shadow_scale,
         z_tiebreak: hash_unit(hash, SALT_Z_TIEBREAK),
     })
+}
+
+fn evaluate_cluster_chance(
+    layer: &ClutterLayerRule,
+    base_chance: f32,
+    strength: f32,
+    unit_dir: [f64; 3],
+) -> f32 {
+    let threshold = layer.cluster_threshold.clamp(0.0, MAX_CLUSTER_THRESHOLD);
+    if threshold > 0.0 {
+        let grove = sphere_cluster_unit(
+            unit_dir,
+            layer.cluster_scale_tiles,
+            layer.cluster_seed_offset,
+        );
+        if grove <= threshold {
+            0.0
+        } else {
+            let t = ((grove - threshold) / (1.0 - threshold)).clamp(0.0, 1.0);
+            let island = t * t * (3.0 - 2.0 * t);
+            (base_chance * island * (1.0 + strength)).clamp(0.0, 1.0)
+        }
+    } else if strength > 0.0 {
+        let grove = sphere_cluster_unit(
+            unit_dir,
+            layer.cluster_scale_tiles,
+            layer.cluster_seed_offset,
+        );
+        let factor = 1.0 + strength * (2.0 * grove - 1.0);
+        (base_chance * factor).clamp(0.0, 1.0)
+    } else {
+        base_chance.clamp(0.0, 1.0)
+    }
 }
 
 /// Preserves legacy bit-exact hashes for default layer 0 while decorrelating additional layers.
@@ -1190,7 +1263,7 @@ impl<'a> ChunkEnvSampler<'a> {
     ) -> ClutterTileInput {
         let need_climate = layer.follows_foliage || layer.has_climate_filter();
         let need_terrain = layer.has_terrain_filter();
-        let need_unit_dir = layer.cluster_strength > 0.0;
+        let need_unit_dir = layer.cluster_strength > 0.0 || layer.cluster_threshold > 0.0;
         let idx = ChunkGroundCover::index(local_x, local_y);
         let mut cached = idx
             .and_then(|i| self.cache.get(i).copied().flatten())
@@ -1909,11 +1982,15 @@ enum ClutterSpriteSource {
 struct ClutterImage {
     source: ClutterSpriteSource,
     unit_size: Vec2,
+    shadow_source: ClutterSpriteSource,
+    shadow_unit_size: Vec2,
 }
 
 struct DecodedClutterTexture {
     image: Image,
     unit_size: Vec2,
+    shadow_image: Image,
+    shadow_unit_size: Vec2,
 }
 
 /// Marks a streamed chunk entity whose clutter layer is queued for (re)building.
@@ -2109,26 +2186,23 @@ impl GroundClutterAssets {
             placement.offset_tiles.y,
             placement.z_tiebreak,
         );
-        let mut drawn = image.make_sprite();
-        drawn.custom_size = Some(image.unit_size * (placement.size_tiles * placement.shadow_scale));
+        let mut drawn = image.make_shadow_sprite();
+        drawn.custom_size =
+            Some(image.shadow_unit_size * (placement.size_tiles * placement.shadow_scale));
         drawn.flip_x = placement.flip_x;
         drawn.flip_y = placement.flip_y;
-        drawn.color = Color::srgba(
-            SHADOW_TINT_RGB[0],
-            SHADOW_TINT_RGB[1],
-            SHADOW_TINT_RGB[2],
-            placement.shadow_alpha,
-        );
+        let [shadow_r, shadow_g, shadow_b] = placement.shadow_color;
+        drawn.color = Color::srgba(shadow_r, shadow_g, shadow_b, placement.shadow_alpha);
         let transform = Transform::from_xyz(shadow_x, shadow_y, shadow_z)
             .with_rotation(Quat::from_rotation_z(placement.rotation_radians));
         Some((GroundClutterShadow, drawn, transform))
     }
 }
 
-impl ClutterImage {
-    fn make_sprite(&self) -> Sprite {
-        match &self.source {
-            ClutterSpriteSource::Atlas {
+impl ClutterSpriteSource {
+    fn to_sprite(&self) -> Sprite {
+        match self {
+            Self::Atlas {
                 image,
                 layout,
                 index,
@@ -2139,8 +2213,18 @@ impl ClutterImage {
                     index: *index,
                 },
             ),
-            ClutterSpriteSource::Standalone(handle) => Sprite::from_image(handle.clone()),
+            Self::Standalone(handle) => Sprite::from_image(handle.clone()),
         }
+    }
+}
+
+impl ClutterImage {
+    fn make_sprite(&self) -> Sprite {
+        self.source.to_sprite()
+    }
+
+    fn make_shadow_sprite(&self) -> Sprite {
+        self.shadow_source.to_sprite()
     }
 }
 
@@ -2161,22 +2245,31 @@ fn pack_or_upload_textures(
             .padding(UVec2::splat(ATLAS_PADDING_PIXELS));
         for (_, entry) in &decoded {
             builder.add_texture(None, &entry.image);
+            builder.add_texture(None, &entry.shadow_image);
         }
         match builder.build() {
             Ok((atlas_layout, _sources, atlas_image)) => {
                 let image_handle = images.add(atlas_image);
                 let layout_handle = layouts.add(atlas_layout);
                 let mut map = BTreeMap::new();
-                for (index, (path, entry)) in decoded.into_iter().enumerate() {
+                for (pair_index, (path, entry)) in decoded.into_iter().enumerate() {
+                    let caster_index = pair_index * 2;
+                    let shadow_index = caster_index + 1;
                     map.insert(
                         path,
                         ClutterImage {
                             source: ClutterSpriteSource::Atlas {
                                 image: image_handle.clone(),
                                 layout: layout_handle.clone(),
-                                index,
+                                index: caster_index,
                             },
                             unit_size: entry.unit_size,
+                            shadow_source: ClutterSpriteSource::Atlas {
+                                image: image_handle.clone(),
+                                layout: layout_handle.clone(),
+                                index: shadow_index,
+                            },
+                            shadow_unit_size: entry.shadow_unit_size,
                         },
                     );
                 }
@@ -2195,6 +2288,8 @@ fn pack_or_upload_textures(
             ClutterImage {
                 source: ClutterSpriteSource::Standalone(images.add(entry.image)),
                 unit_size: entry.unit_size,
+                shadow_source: ClutterSpriteSource::Standalone(images.add(entry.shadow_image)),
+                shadow_unit_size: entry.shadow_unit_size,
             },
         );
     }
@@ -2219,10 +2314,152 @@ fn decode_clutter_image(texture: &str) -> Result<DecodedClutterTexture, String> 
     if longest <= 0.0 {
         return Err(format!("{} is empty", path.display()));
     }
+    let unit_size = size / longest;
+    let (shadow_image, shadow_unit_size) = build_penumbra_shadow_image(&image, unit_size);
     Ok(DecodedClutterTexture {
         image,
-        unit_size: size / longest,
+        unit_size,
+        shadow_image,
+        shadow_unit_size,
     })
+}
+
+/// Builds a 2x-downsampled, padded, 3-pass separable box-blurred white-RGB penumbra shadow image
+/// and its proportionally expanded `shadow_unit_size` so `Color::srgba(shadow_color, shadow_alpha)`
+/// draws a diffused watercolor cast shadow without clipping at the quad edge.
+fn build_penumbra_shadow_image(caster: &Image, caster_unit_size: Vec2) -> (Image, Vec2) {
+    let src_size = caster.size();
+    let src_w = src_size.x.max(1);
+    let src_h = src_size.y.max(1);
+    let down_w = src_w.div_ceil(2).max(1);
+    let down_h = src_h.div_ceil(2).max(1);
+    let pad = SHADOW_PENUMBRA_PAD_PX;
+    let pad_w = down_w + pad * 2;
+    let pad_h = down_h + pad * 2;
+
+    let width = usize::try_from(pad_w).unwrap_or(1);
+    let height = usize::try_from(pad_h).unwrap_or(1);
+    let mut alpha = downsample_alpha_2x_padded(caster, (src_w, src_h), (down_w, down_h), pad);
+    let mut scratch = vec![0.0_f32; width * height];
+    for _ in 0..SHADOW_BLUR_PASSES {
+        box_blur_horizontal(&alpha, &mut scratch, width, height, SHADOW_BLUR_RADIUS_PX);
+        box_blur_vertical(&scratch, &mut alpha, width, height, SHADOW_BLUR_RADIUS_PX);
+    }
+
+    let mut rgba = Vec::with_capacity(width * height * 4);
+    for a in alpha {
+        #[allow(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "rounded and clamped into [0.0, 255.0]"
+        )]
+        let a_byte = a.round().clamp(0.0, 255.0) as u8;
+        rgba.extend_from_slice(&[255, 255, 255, a_byte]);
+    }
+
+    let format = if caster.texture_descriptor.format == TextureFormat::Rgba8Unorm {
+        TextureFormat::Rgba8Unorm
+    } else {
+        TextureFormat::Rgba8UnormSrgb
+    };
+    let shadow_image = Image::new(
+        Extent3d {
+            width: pad_w,
+            height: pad_h,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        rgba,
+        format,
+        RenderAssetUsages::default(),
+    );
+    let shadow_unit_size = Vec2::new(
+        caster_unit_size.x * (count_to_f32(pad_w) / count_to_f32(down_w)),
+        caster_unit_size.y * (count_to_f32(pad_h) / count_to_f32(down_h)),
+    );
+    (shadow_image, shadow_unit_size)
+}
+
+fn downsample_alpha_2x_padded(
+    caster: &Image,
+    (src_w, src_h): (u32, u32),
+    (down_w, down_h): (u32, u32),
+    pad: u32,
+) -> Vec<f32> {
+    let pad_w = usize::try_from(down_w + pad * 2).unwrap_or(1);
+    let pad_h = usize::try_from(down_h + pad * 2).unwrap_or(1);
+    let pad_usize = usize::try_from(pad).unwrap_or(0);
+    let src_stride = usize::try_from(src_w).unwrap_or(1) * 4;
+    let mut out = vec![0.0_f32; pad_w * pad_h];
+    let Some(bytes) = caster.data.as_deref() else {
+        return out;
+    };
+
+    for dy in 0..down_h {
+        let sy0 = dy * 2;
+        let sy1 = (sy0 + 2).min(src_h);
+        let dst_row = (usize::try_from(dy).unwrap_or(0) + pad_usize) * pad_w;
+        for dx in 0..down_w {
+            let sx0 = dx * 2;
+            let sx1 = (sx0 + 2).min(src_w);
+            let mut sum = 0.0_f32;
+            let mut count = 0_u32;
+            for sy in sy0..sy1 {
+                let row_off = usize::try_from(sy).unwrap_or(0) * src_stride;
+                for sx in sx0..sx1 {
+                    let idx = row_off + usize::try_from(sx).unwrap_or(0) * 4 + 3;
+                    if let Some(&a) = bytes.get(idx) {
+                        sum += f32::from(a);
+                        count += 1;
+                    }
+                }
+            }
+            if count > 0 {
+                let dst_col = usize::try_from(dx).unwrap_or(0) + pad_usize;
+                out[dst_row + dst_col] = sum / count_to_f32(count);
+            }
+        }
+    }
+    out
+}
+
+fn box_blur_horizontal(src: &[f32], dst: &mut [f32], width: usize, height: usize, radius: usize) {
+    let window = radius * 2 + 1;
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "small blur window diameter (<= 31) is exact in f32"
+    )]
+    let inv = 1.0 / (window as f32);
+    for y in 0..height {
+        let row = y * width;
+        for x in 0..width {
+            let mut acc = 0.0_f32;
+            for k in 0..window {
+                let sx = (x + k).saturating_sub(radius).min(width - 1);
+                acc += src[row + sx];
+            }
+            dst[row + x] = acc * inv;
+        }
+    }
+}
+
+fn box_blur_vertical(src: &[f32], dst: &mut [f32], width: usize, height: usize, radius: usize) {
+    let window = radius * 2 + 1;
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "small blur window diameter (<= 31) is exact in f32"
+    )]
+    let inv = 1.0 / (window as f32);
+    for y in 0..height {
+        for x in 0..width {
+            let mut acc = 0.0_f32;
+            for k in 0..window {
+                let sy = (y + k).saturating_sub(radius).min(height - 1);
+                acc += src[sy * width + x];
+            }
+            dst[y * width + x] = acc * inv;
+        }
+    }
 }
 
 /// Drops the clutter of chunks that lost their ground cover when zooming out to overview scale.
@@ -2659,6 +2896,10 @@ mod tests {
             r#"{"palette":{"x":{"layers":[{"density":0.5,"min_slope_step_ft":15,"max_slope_step_ft":5,"sprites":[{"texture":"a","weight":1,"min_size_tiles":0.5,"max_size_tiles":1.0}]}]}}}"#,
             r#"{"palette":{"x":{"layers":[{"density":0.5,"tint_variation":0.4,"sprites":[{"texture":"a","weight":1,"min_size_tiles":0.5,"max_size_tiles":1.0}]}]}}}"#,
             r#"{"palette":{"x":{"layers":[{"density":0.5,"shadow_alpha":0.95,"sprites":[{"texture":"a","weight":1,"min_size_tiles":0.5,"max_size_tiles":1.0}]}]}}}"#,
+            r#"{"palette":{"x":{"layers":[{"density":0.5,"cluster_threshold":-0.05,"sprites":[{"texture":"a","weight":1,"min_size_tiles":0.5,"max_size_tiles":1.0}]}]}}}"#,
+            r#"{"palette":{"x":{"layers":[{"density":0.5,"cluster_threshold":0.96,"sprites":[{"texture":"a","weight":1,"min_size_tiles":0.5,"max_size_tiles":1.0}]}]}}}"#,
+            r#"{"palette":{"x":{"layers":[{"density":0.5,"shadow_color":[1.1,0.1,0.1],"sprites":[{"texture":"a","weight":1,"min_size_tiles":0.5,"max_size_tiles":1.0}]}]}}}"#,
+            r#"{"palette":{"x":{"layers":[{"density":0.5,"sprites":[{"texture":"a","weight":1,"min_size_tiles":0.5,"max_size_tiles":1.0,"shadow_color":[0.1,-0.1,0.1]}]}]}}}"#,
         ];
         for raw in bad {
             assert!(ClutterConfig::from_json(raw).is_err(), "accepted {raw}");
@@ -3358,10 +3599,190 @@ mod tests {
             assert!(shadow_tf.translation.z < caster_tf.translation.z);
             let caster_size = caster_sprite.custom_size.expect("sized");
             let shadow_size = shadow_sprite.custom_size.expect("sized");
-            assert!((shadow_size - caster_size * 1.04).length() < 1e-5);
+            let loaded_img =
+                &assets.images[usize::from(grass_idx)][placement.layer][placement.sprite];
+            assert!(
+                (shadow_size - loaded_img.shadow_unit_size * (placement.size_tiles * 1.04))
+                    .length()
+                    < 1e-5
+            );
+            assert!(shadow_size.x > caster_size.x * 1.04 && shadow_size.y > caster_size.y * 1.04);
         }
         assert!(distinct_angles > 40, "expected diverse rotations");
         assert!(distinct_tints > 40, "expected per-instance tint variation");
+    }
+
+    #[test]
+    fn cluster_threshold_carves_clean_clearings_and_concentric_co_located_skirts() {
+        let raw = r#"{
+            "palette": {
+                "meadow": {
+                    "layers": [
+                        {
+                            "tier": "canopy",
+                            "density": 1.0,
+                            "cluster_strength": 0.8,
+                            "cluster_threshold": 0.62,
+                            "cluster_scale_tiles": 22.0,
+                            "cluster_seed_offset": 17,
+                            "sprites": [{ "texture": "core.png", "weight": 1, "min_size_tiles": 0.6, "max_size_tiles": 0.6 }]
+                        },
+                        {
+                            "tier": "understory",
+                            "density": 1.0,
+                            "cluster_strength": 0.8,
+                            "cluster_threshold": 0.50,
+                            "cluster_scale_tiles": 22.0,
+                            "cluster_seed_offset": 17,
+                            "sprites": [{ "texture": "mid.png", "weight": 1, "min_size_tiles": 0.5, "max_size_tiles": 0.5 }]
+                        },
+                        {
+                            "tier": "decal",
+                            "density": 1.0,
+                            "cluster_strength": 0.8,
+                            "cluster_threshold": 0.40,
+                            "cluster_scale_tiles": 22.0,
+                            "cluster_seed_offset": 17,
+                            "sprites": [{ "texture": "skirt.png", "weight": 1, "min_size_tiles": 0.4, "max_size_tiles": 0.4 }]
+                        }
+                    ]
+                }
+            }
+        }"#;
+        let table = ClutterConfig::from_json(raw)
+            .and_then(|c| c.resolve(&PALETTE))
+            .expect("valid concentric island table");
+
+        let coord = ChunkCoord::new(CubeFace::PosX, 125, 125).expect("valid chunk");
+        let cover = uniform_cover(coord, 0);
+        let sprites = chunk_clutter(&table, &cover, ClutterWorldContext::default());
+        let thresholds = [0.62_f32, 0.50, 0.40];
+        let mut counts = [0_usize; 3];
+
+        for s in &sprites {
+            let tile = coord.tile_at(s.local_x, s.local_y).expect("in chunk");
+            let grove = sphere_cluster_unit(tile_to_unit_vec(tile), 22.0, 17);
+            let cutoff = thresholds[s.placement.layer];
+            assert!(
+                grove > cutoff,
+                "layer {} spawned at ({}, {}) where grove={grove:.4} <= threshold={cutoff}",
+                s.placement.layer,
+                s.local_x,
+                s.local_y
+            );
+            counts[s.placement.layer] += 1;
+        }
+
+        let mut open_clearing_tiles = 0_usize;
+        let mut raw_layer_counts = [0_usize; 3];
+        for local_y in 0..CHUNK_SIZE {
+            for local_x in 0..CHUNK_SIZE {
+                let tile = coord.tile_at(local_x, local_y).expect("in chunk");
+                let unit_dir = tile_to_unit_vec(tile);
+                let grove = sphere_cluster_unit(unit_dir, 22.0, 17);
+                let probe = ClutterTileInput {
+                    unit_dir,
+                    ..input(0, tile_hash(tile))
+                };
+                if grove <= 0.40 {
+                    open_clearing_tiles += 1;
+                    for layer_idx in 0..3 {
+                        assert_eq!(table.place_layer(layer_idx, None, probe), None);
+                    }
+                } else {
+                    for (layer_idx, slot) in raw_layer_counts.iter_mut().enumerate() {
+                        if table.place_layer(layer_idx, None, probe).is_some() {
+                            *slot += 1;
+                        }
+                    }
+                }
+            }
+        }
+
+        assert!(
+            open_clearing_tiles > 800,
+            "expected spacious negative-space clearings"
+        );
+        assert!(
+            counts[0] > 40 && counts[1] > 40,
+            "expected core and mid-skirt spawns: {counts:?}"
+        );
+        assert!(
+            raw_layer_counts[0] < raw_layer_counts[1]
+                && raw_layer_counts[1] < raw_layer_counts[2]
+                && counts[0] + counts[1] < counts[2],
+            "descending thresholds must form concentric core < mid < skirt footprints: raw={raw_layer_counts:?}, chunk={counts:?}"
+        );
+    }
+
+    #[test]
+    fn shadow_color_supports_layer_and_sprite_biome_tints() {
+        let config = ClutterConfig::from_json(
+            r#"{
+                "palette": {
+                    "sand_desert": {
+                        "layers": [{
+                            "tier": "prop",
+                            "density": 1.0,
+                            "shadow_alpha": 0.45,
+                            "shadow_color": [0.20, 0.11, 0.05],
+                            "sprites": [
+                                {
+                                    "texture": "terrain/clutter/rock1sm.png",
+                                    "weight": 1,
+                                    "min_size_tiles": 1.2,
+                                    "max_size_tiles": 1.2
+                                },
+                                {
+                                    "texture": "terrain/clutter/rock3s.png",
+                                    "weight": 1,
+                                    "min_size_tiles": 1.2,
+                                    "max_size_tiles": 1.2,
+                                    "shadow_color": [0.14, 0.20, 0.34]
+                                }
+                            ]
+                        }]
+                    }
+                }
+            }"#,
+        )
+        .expect("valid biome shadow_color config");
+        let palette = TerrainPalette::load().expect("shipped palette");
+        let mut images = Assets::<Image>::default();
+        let mut layouts = Assets::<TextureAtlasLayout>::default();
+        let assets =
+            GroundClutterAssets::from_config(&config, &palette, &mut images, Some(&mut layouts))
+                .expect("loads assets");
+        let desert_idx = palette.index_of("sand_desert").expect("sand_desert exists");
+
+        let mut saw_layer_umber = false;
+        let mut saw_sprite_indigo = false;
+        for step in 0..64_u32 {
+            let placement = assets
+                .table()
+                .place(ClutterTileInput::basic(
+                    usize::from(desert_idx),
+                    1.0,
+                    u64::from(step).wrapping_mul(0x9E37_79B9_7F4A_7C15),
+                ))
+                .expect("density 1 spawns");
+            let chunk_sprite = ChunkClutterSprite {
+                local_x: step,
+                local_y: 0,
+                tile_y: 100,
+                palette_index: desert_idx,
+                placement,
+            };
+            let (_, shadow_sprite, _) = assets.shadow_bundle(&chunk_sprite).expect("shadow bundle");
+            if placement.sprite == 0 {
+                assert_eq!(shadow_sprite.color, Color::srgba(0.20, 0.11, 0.05, 0.45));
+                saw_layer_umber = true;
+            } else {
+                assert_eq!(shadow_sprite.color, Color::srgba(0.14, 0.20, 0.34, 0.45));
+                saw_sprite_indigo = true;
+            }
+        }
+        assert!(saw_layer_umber && saw_sprite_indigo);
     }
 
     #[test]
@@ -3402,7 +3823,104 @@ mod tests {
         )
         .expect("fallback succeeds");
         assert!(!fallback.uses_atlas());
-        assert_eq!(fallback_images.len(), config.textures().len());
+        // Standalone fallback uploads 1 caster `Image` + 1 blurred penumbra shadow `Image` per texture.
+        assert_eq!(fallback_images.len(), config.textures().len() * 2);
+    }
+
+    #[test]
+    fn penumbra_shadow_image_has_white_rgb_soft_feathered_alpha_and_distinct_atlas_slot() {
+        let mut src_rgba = vec![0_u8; 16 * 16 * 4];
+        for px in src_rgba.as_chunks_mut::<4>().0 {
+            *px = [12, 34, 56, 255];
+        }
+        let caster = Image::new(
+            Extent3d {
+                width: 16,
+                height: 16,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            src_rgba,
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::default(),
+        );
+        let (shadow_img, shadow_unit) = build_penumbra_shadow_image(&caster, Vec2::ONE);
+        let sw = shadow_img.size().x as usize;
+        let sh = shadow_img.size().y as usize;
+        assert_eq!(sw, 8 + (SHADOW_PENUMBRA_PAD_PX as usize) * 2);
+        assert_eq!(sh, 8 + (SHADOW_PENUMBRA_PAD_PX as usize) * 2);
+        assert!(shadow_unit.x > 1.0 && (shadow_unit.x - shadow_unit.y).abs() < 1e-5);
+
+        let bytes = shadow_img.data.as_deref().expect("shadow pixels");
+        let mut saw_soft_penumbra = false;
+        for y in 0..sh {
+            for x in 0..sw {
+                let off = (y * sw + x) * 4;
+                assert_eq!(&bytes[off..off + 3], &[255, 255, 255]);
+                let a = bytes[off + 3];
+                if x == 0 || y == 0 || x + 1 == sw || y + 1 == sh {
+                    assert_eq!(a, 0, "outer border must never clip penumbra blur");
+                }
+                if a > 0 && a < 255 {
+                    saw_soft_penumbra = true;
+                }
+            }
+        }
+        assert!(
+            saw_soft_penumbra,
+            "expected diffused intermediate penumbra alpha"
+        );
+
+        let config = ClutterConfig::from_json(
+            r#"{
+                "palette": {
+                    "sand_desert": {
+                        "layers": [{
+                            "tier": "prop",
+                            "density": 1.0,
+                            "shadow_alpha": 0.40,
+                            "sprites": [{
+                                "texture": "terrain/clutter/rock1sm.png",
+                                "weight": 1,
+                                "min_size_tiles": 2.0,
+                                "max_size_tiles": 2.0
+                            }]
+                        }]
+                    }
+                }
+            }"#,
+        )
+        .expect("valid config");
+        let palette = TerrainPalette::load().expect("shipped palette");
+        let mut images = Assets::<Image>::default();
+        let mut layouts = Assets::<TextureAtlasLayout>::default();
+        let assets =
+            GroundClutterAssets::from_config(&config, &palette, &mut images, Some(&mut layouts))
+                .expect("loads atlas");
+        let desert_idx = palette.index_of("sand_desert").expect("sand_desert");
+        let placement = assets
+            .table()
+            .place(ClutterTileInput::basic(usize::from(desert_idx), 1.0, 42))
+            .expect("spawns");
+        let cs = ChunkClutterSprite {
+            local_x: 0,
+            local_y: 0,
+            tile_y: 0,
+            palette_index: desert_idx,
+            placement,
+        };
+        let (_, caster_sp, _) = assets.caster_bundle(&cs).expect("caster");
+        let (_, shadow_sp, _) = assets.shadow_bundle(&cs).expect("shadow");
+        assert_ne!(
+            caster_sp.texture_atlas.as_ref().map(|a| a.index),
+            shadow_sp.texture_atlas.as_ref().map(|a| a.index),
+            "shadow must draw from its blurred penumbra atlas slot, not the sharp caster slot"
+        );
+        assert!(
+            shadow_sp.custom_size.expect("shadow size").x
+                > caster_sp.custom_size.expect("caster size").x,
+            "padded penumbra shadow quad must exceed caster quad size"
+        );
     }
 
     #[test]
